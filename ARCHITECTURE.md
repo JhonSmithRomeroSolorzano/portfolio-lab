@@ -328,6 +328,12 @@ or duplicate reading stops. Node names, visit order, focus and native button
 activation remain unchanged; this is a group of game buttons, not an ARIA tree
 widget. Browser checks cover descriptions across all three shapes, both traversal
 modes, visited nodes and reset, without claiming human screen-reader validation.
+The traversal history is a named ordered list containing only visited nodes in
+the accessibility tree. Unused visual slots remain reserved but are hidden from
+assistive technology; the explicit list role preserves Safari list semantics
+when CSS removes markers. Mistakes and hints do not add history entries. Keyboard
+checks cover both traversal orders, resets and tree/mode changes without moving
+focus or changing the trail's dimensions.
 
 Native lab sliders retain their numeric model values and keyboard behavior while
 `aria-valuetext` supplies the visible units: seconds for Motion Studio, percentages

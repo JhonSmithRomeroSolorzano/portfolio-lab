@@ -172,11 +172,13 @@ export function AlgorithmGarden() {
             );
           })}
         </div>
-        <div className="garden-trail" aria-label="Your traversal">
+        <ol className="garden-trail" role="list" aria-label="Your traversal">
           {order.map((_, i) => (
-            <span key={i}>{visited[i] || "·"}</span>
+            <li key={i} aria-hidden={!visited[i]}>
+              {visited[i] || "·"}
+            </li>
           ))}
-        </div>
+        </ol>
         <details className="garden-reasoning">
           <summary>See how this traversal works</summary>
           <p>
