@@ -257,6 +257,13 @@ receive focus. Its document listener is released on unmount; pointer dismissal
 leaves focus to the native action. Focus departure and Escape remain separate
 paths, with Escape returning focus to the summary. Internal radio clicks never
 count as outside input, including WebKit's non-focusing pointer behavior.
+The header control row stays top-aligned when navigation wraps. The panel's CSS
+height cap subtracts that row's height and the dock/panel spacing from the small
+viewport height, retaining its existing internal overflow scrolling. At mobile
+widths it also fits within the full-width control row, including enlarged text. Short
+landscape and enlarged-text browser checks cover the panel bounds, radio access,
+help text and Escape focus restoration; no resize listener or scripted scrolling
+is added to the component.
 
 Motion Studio owns both Web Animations as one run. Missing support, a synchronous
 creation/start failure, or rejection of the active run releases every created
