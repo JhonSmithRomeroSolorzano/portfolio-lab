@@ -157,8 +157,11 @@
   display: flex;
   justify-content: center;
   gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.garden-trail span {
+.garden-trail li {
   width: 28px;
   height: 32px;
   display: grid;

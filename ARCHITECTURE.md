@@ -257,6 +257,13 @@ receive focus. Its document listener is released on unmount; pointer dismissal
 leaves focus to the native action. Focus departure and Escape remain separate
 paths, with Escape returning focus to the summary. Internal radio clicks never
 count as outside input, including WebKit's non-focusing pointer behavior.
+The header control row stays top-aligned when navigation wraps. The panel's CSS
+height cap subtracts that row's height and the dock/panel spacing from the small
+viewport height, retaining its existing internal overflow scrolling. At mobile
+widths it also fits within the full-width control row, including enlarged text. Short
+landscape and enlarged-text browser checks cover the panel bounds, radio access,
+help text and Escape focus restoration; no resize listener or scripted scrolling
+is added to the component.
 
 Motion Studio owns both Web Animations as one run. Missing support, a synchronous
 creation/start failure, or rejection of the active run releases every created
@@ -328,6 +335,12 @@ or duplicate reading stops. Node names, visit order, focus and native button
 activation remain unchanged; this is a group of game buttons, not an ARIA tree
 widget. Browser checks cover descriptions across all three shapes, both traversal
 modes, visited nodes and reset, without claiming human screen-reader validation.
+The traversal history is a named ordered list containing only visited nodes in
+the accessibility tree. Unused visual slots remain reserved but are hidden from
+assistive technology; the explicit list role preserves Safari list semantics
+when CSS removes markers. Mistakes and hints do not add history entries. Keyboard
+checks cover both traversal orders, resets and tree/mode changes without moving
+focus or changing the trail's dimensions.
 
 Native lab sliders retain their numeric model values and keyboard behavior while
 `aria-valuetext` supplies the visible units: seconds for Motion Studio, percentages

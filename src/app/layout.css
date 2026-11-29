@@ -100,6 +100,7 @@
 }
 .rail-bottom {
   position: relative;
+  align-self: flex-start;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -127,6 +128,9 @@
   z-index: 6;
   width: min(20rem, calc(100vw - 40px));
   max-height: 65vh;
+  /* 100% is the control row's height. Reserve the dock's top inset/padding,
+     the panel gap/margin, and room below it even in a short viewport. */
+  max-height: min(65vh, calc(100svh - 100% - 64px));
   overflow-y: auto;
   background: var(--surface-overlay);
 }
@@ -290,6 +294,9 @@ html:has(
   .rail-bottom {
     grid-column: 1 / -1;
     grid-row: 1;
+  }
+  .rail-bottom .motion-settings-panel {
+    max-width: 100%;
   }
   .mobile-menu-toggle {
     display: inline-flex;
