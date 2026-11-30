@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 for (const theme of ["light", "dark"] as const) {
@@ -19,6 +20,12 @@ for (const theme of ["light", "dark"] as const) {
       const help = panel.locator("#motion-preference-help");
       await help.scrollIntoViewIfNeeded();
       await expect(help).toBeInViewport({ ratio: 1 });
+      await test.step("audit the open landscape settings", async () => {
+        const result = await new AxeBuilder({ page })
+          .include(".motion-settings")
+          .analyze();
+        expect(result.violations).toEqual([]);
+      });
       await page.keyboard.press("Escape");
       await expect(panel).not.toBeVisible();
       await expect(summary).toBeFocused();
@@ -30,6 +37,12 @@ for (const theme of ["light", "dark"] as const) {
       await expect(reduce).toBeInViewport({ ratio: 1 });
       await help.scrollIntoViewIfNeeded();
       await expect(help).toBeInViewport({ ratio: 1 });
+      await test.step("audit the open settings with enlarged text", async () => {
+        const result = await new AxeBuilder({ page })
+          .include(".motion-settings")
+          .analyze();
+        expect(result.violations).toEqual([]);
+      });
     });
   }
 }
