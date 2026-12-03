@@ -6,6 +6,16 @@ import { ESLint } from "eslint";
 
 const eslint = new ESLint();
 
+function assertGlobals(
+  value: unknown,
+  file: string,
+): asserts value is Record<string, unknown> {
+  assert.ok(
+    typeof value === "object" && value !== null && !Array.isArray(value),
+    `Expected a globals record for ${file}`,
+  );
+}
+
 test("lint glob discovery retains nested paths and brace alternatives", async () => {
   const results = await eslint.lintFiles([
     "scripts/{build-resume,profile-engine}.{ts,mjs}",
@@ -38,8 +48,11 @@ test("all first-party MJS tooling and future JavaScript receive recommended lint
     "scripts/future-tool.cjs",
   ]) {
     const config = await eslint.calculateConfigForFile(file);
+    assert.ok(config, `Expected a lint configuration for ${file}`);
+    assert.ok(config.rules, `Expected lint rules for ${file}`);
     assert.equal(config.rules["no-undef"][0], 2, file);
     assert.equal(config.rules["no-unused-vars"][0], 2, file);
+    assertGlobals(config.languageOptions.globals, file);
     assert.equal(config.languageOptions.globals.process, "readonly", file);
   }
 });
@@ -70,12 +83,19 @@ test("Node tooling APIs and serialized browser callbacks lint without browser-gl
   );
   assert.deepEqual(result.messages, []);
   const application = await eslint.calculateConfigForFile("src/app/future.js");
-  assert.equal(application.languageOptions.globals?.process, undefined);
-  assert.equal(application.languageOptions.globals?.document, undefined);
+  assert.ok(application, "Expected a lint configuration for application JS");
+  const globals = application.languageOptions.globals;
+  if (globals !== undefined) {
+    assertGlobals(globals, "src/app/future.js");
+    assert.equal(globals.process, undefined);
+    assert.equal(globals.document, undefined);
+  }
 });
 
 test("lint coverage preserves TypeScript rules and vendor/generated exclusions", async () => {
   const component = await eslint.calculateConfigForFile("src/app/App.tsx");
+  assert.ok(component, "Expected a lint configuration for application TSX");
+  assert.ok(component.rules, "Expected lint rules for application TSX");
   assert.equal(component.rules["@typescript-eslint/no-unused-vars"][0], 2);
   assert.equal(component.rules["react-hooks/rules-of-hooks"][0], 2);
   for (const file of [
@@ -85,6 +105,8 @@ test("lint coverage preserves TypeScript rules and vendor/generated exclusions",
     "artifacts/future.mjs",
     "test-results/future.js",
     "public/resume/future.js",
-  ])
+  ]) {
     assert.equal(await eslint.isPathIgnored(file), true, file);
+    assert.equal(await eslint.calculateConfigForFile(file), undefined, file);
+  }
 });
