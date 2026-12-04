@@ -535,6 +535,15 @@ and checks both interval release and resumption. Test-only resource accounting l
 under `e2e/helpers/`, outside the application bundle; its scope and memory-measurement
 limitations are documented in [the lifecycle audit](README.md#automated-lifecycle-stability-audit).
 
+Without IntersectionObserver, the stack tour measures the drawing at setup and on
+passive window scroll/resize events. Positive visible area starts the existing tour;
+edge contact or offscreen placement stops it. Re-entry starts a new request, retaining
+keyboard exploration, document visibility and effective reduced-motion gates.
+The fallback installs no observer, polling or additional clock, and its listeners
+are released with the visibility subscription on unmount. Actual-hook browser
+checks exercise one-pixel scroll/resize entry, exit, resumption and resource cleanup;
+the observer-backed path retains its own subscriptions without fallback listeners.
+
 ### Collection previews
 
 The rain renderer retains each cell's last quantized light and glyph identity. A tick clears/repaints only changed cells; resize/theme invalidation clears the canvas and cell cache, while layout-mask changes naturally invalidate affected cells. This preserves the same density, highlights, per-cell mutation rates, and 20Hz draw cap without repeatedly copying every faint glyph. A browser draw-call budget checks steady-frame reuse in addition to playback/fallback behavior.
