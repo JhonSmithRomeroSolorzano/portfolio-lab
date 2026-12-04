@@ -43,9 +43,22 @@ export function useStackFlow() {
   const playing = inView && visible && !keyboardFocus && !reducedMotion;
 
   useEffect(() => {
+    const node = target.current;
+    if (!node) return;
     const visibility = () => setVisible(!document.hidden);
     visibility();
     document.addEventListener("visibilitychange", visibility);
+    const measure = () => {
+      const box = node.getBoundingClientRect();
+      setInView(
+        box.width > 0 &&
+          box.height > 0 &&
+          box.bottom > 0 &&
+          box.top < innerHeight &&
+          box.right > 0 &&
+          box.left < innerWidth,
+      );
+    };
     const observer =
       typeof IntersectionObserver === "undefined"
         ? undefined
@@ -62,10 +75,17 @@ export function useStackFlow() {
             // Notify when edge-only contact becomes visible (or vice versa).
             { threshold: [0, Number.EPSILON] },
           );
-    if (target.current) observer?.observe(target.current);
+    if (observer) observer.observe(node);
+    else {
+      measure();
+      window.addEventListener("scroll", measure, { passive: true });
+      window.addEventListener("resize", measure);
+    }
     return () => {
       observer?.disconnect();
       document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
     };
   }, []);
 
