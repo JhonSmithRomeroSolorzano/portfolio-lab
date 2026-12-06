@@ -665,6 +665,18 @@ without it, the allocating domain API still returns a fresh result. Independent
 original formulas verify coordinates/order, while the unchanged halo/core drawing
 derives the same radii, alpha and color from depth and point identity.
 
+Sculpture form transitions likewise retain a fixed current-point buffer and a
+separate starting snapshot. Retargeting copies the currently displayed geometry
+into that snapshot, so rapid form changes cannot overwrite their own origin.
+Frames reuse point objects through `morphPoint`'s optional output argument;
+ordinary callers still receive fresh results. Completion and reduced-motion
+settling copy exact destination coordinates, and completed transitions stop
+sampling. Authored destinations, timing, scatter, projection and point counts
+are unchanged. Independent allocating formulas cover interrupted transitions,
+instant changes, reset and endpoint equality while identity checks bound storage.
+A focused Node geometry benchmark showed reduced allocation/GC work; this does
+not establish browser FPS, canvas paint speed or physical-device performance.
+
 Loom trail histories still append ordinary points and discard the oldest past the
 bound. Focused allocation/GC sampling did not establish a worthwhile GC reduction
 from pooling those points; allocation counts alone are not a reason to add a ring
