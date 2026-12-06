@@ -89,15 +89,15 @@ export function morphPoint(
   to: SculpturePoint,
   progress: number,
   index: number,
+  out: SculpturePoint = { x: 0, y: 0, z: 0 },
 ): SculpturePoint {
   const t = Math.max(0, Math.min(1, progress));
   const ease = t * t * (3 - 2 * t);
   const scatter = Math.sin(Math.PI * t) * 0.24;
-  return {
-    x: from.x + (to.x - from.x) * ease + Math.sin(index * 2.3) * scatter,
-    y: from.y + (to.y - from.y) * ease + Math.cos(index * 1.7) * scatter,
-    z: from.z + (to.z - from.z) * ease + Math.sin(index) * scatter,
-  };
+  out.x = from.x + (to.x - from.x) * ease + Math.sin(index * 2.3) * scatter;
+  out.y = from.y + (to.y - from.y) * ease + Math.cos(index * 1.7) * scatter;
+  out.z = from.z + (to.z - from.z) * ease + Math.sin(index) * scatter;
+  return out;
 }
 
 /** Ease the view at the same rate on different displays, including its return. */

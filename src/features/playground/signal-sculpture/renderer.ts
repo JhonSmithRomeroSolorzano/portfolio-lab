@@ -1,11 +1,11 @@
 import {
   approachSculptureView,
-  morphPoint,
   sculpturePoints,
   type SculptureForm,
 } from "../../../domain/playground/signal-sculpture";
 import { observeCanvas } from "../../../shared/canvas/observe-canvas";
 import { createSculptureProjection } from "./projection";
+import { createSculptureMorph } from "./morph";
 
 /** Canvas owns pixels and the clock; React owns controls, not per-frame state. */
 export function createSculptureRenderer(canvas: HTMLCanvasElement) {
@@ -14,9 +14,8 @@ export function createSculptureRenderer(canvas: HTMLCanvasElement) {
   const count = window.matchMedia("(max-width: 600px)").matches ? 720 : 1800;
   const projection = createSculptureProjection(count);
   let form: SculptureForm = "monogram";
-  let points = sculpturePoints(form, count);
-  let from = points;
-  let destination = points;
+  const morph = createSculptureMorph(sculpturePoints(form, count));
+  let points = morph.sample(1);
   let elapsed = 0;
   let transition = 1;
   let pulse = 10;
@@ -63,11 +62,10 @@ export function createSculptureRenderer(canvas: HTMLCanvasElement) {
     pointer = approachSculptureView(pointer, pointerTarget, dt);
     elapsed += dt;
     pulse += dt;
-    transition = Math.min(1, transition + dt / 1.8);
-    points =
-      transition < 1
-        ? destination.map((p, i) => morphPoint(from[i], p, transition, i))
-        : destination;
+    if (transition < 1) {
+      transition = Math.min(1, transition + dt / 1.8);
+      points = morph.sample(transition);
+    }
     draw();
     frame = requestAnimationFrame(tick);
   }
@@ -89,7 +87,7 @@ export function createSculptureRenderer(canvas: HTMLCanvasElement) {
   });
   return {
     settle() {
-      points = destination;
+      points = morph.sample(1);
       transition = 1;
       pointer = { x: 0, y: 0 };
       pointerTarget = { x: 0, y: 0 };
@@ -100,10 +98,8 @@ export function createSculptureRenderer(canvas: HTMLCanvasElement) {
     setForm(next: SculptureForm, instant: boolean) {
       if (next === form && !instant) return;
       form = next;
-      from = points;
-      destination = sculpturePoints(next, count);
+      morph.retarget(sculpturePoints(next, count), instant);
       transition = instant ? 1 : 0;
-      if (instant) points = destination;
       draw();
     },
     play() {
