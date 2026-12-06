@@ -254,9 +254,9 @@ starts the normal validation and release workflow:
 **Prepare → Validate → Required build check → Deploy → Verify public assets**
 
 Preparation audits dependencies and builds once. Isolated native Linux runners
-then test Chromium, WebKit, and mobile loading performance against that same
-production artifact. Publication never rebuilds it. The required `build` check
-rejects failed, skipped, or cancelled validation; protection also applies to admins.
+then test Chromium, WebKit (two required shards), and mobile loading performance
+against that same production artifact. Publication never rebuilds it. The required
+`build` check rejects failed, skipped, or cancelled validation; protection also applies to admins.
 
 Every build writes `release.json` with its source commit and SHA-256 asset hashes.
 After deployment, the workflow downloads the same tested `production-dist` artifact
@@ -291,7 +291,8 @@ back a site that was already published. Inspect the evidence instead of rerunnin
 a failed gate merely to obtain green.
 
 Diagnostics are retained for 14 days under
-`validation-diagnostics-<suite>-<run>-<attempt>`. Inspect first-attempt failures even
+`validation-diagnostics-<label>-<run>-<attempt>`, where labels are `chromium`,
+`webkit-1`, `webkit-2`, and `performance`. Inspect first-attempt failures even
 when the existing CI retry passes. Dependency updates are reviewed, not automatically
 merged. The private Sites preview is separately authorized; Pages publication does
 not republish it or change its audience. Never put preview credentials in arguments,

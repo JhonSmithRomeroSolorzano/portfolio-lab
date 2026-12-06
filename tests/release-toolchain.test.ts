@@ -73,10 +73,23 @@ test("release validates one shared build in isolated jobs without weakening gate
   );
   assert.match(validate, /needs: prepare/);
   assert.match(validate, /fail-fast: false/);
-  assert.match(validate, /suite: \[chromium, webkit, performance\]/);
+  const matrix = validate.match(/ {6}matrix:\n([\s\S]*?) {4}container:/);
+  assert.ok(matrix);
+  assert.equal(
+    matrix[1].trim(),
+    [
+      "include:",
+      '          - { suite: chromium, shard: "1/1", label: chromium }',
+      '          - { suite: webkit, shard: "1/2", label: webkit-1 }',
+      '          - { suite: webkit, shard: "2/2", label: webkit-2 }',
+      "          - { suite: performance, label: performance }",
+    ].join("\n"),
+    "Run every browser shard and performance once with unique diagnostic labels.",
+  );
+  assert.match(validate, /name: validate \(\$\{\{ matrix.label \}\}\)/);
   assert.match(
     validate,
-    /if: matrix.suite != 'performance'\n\s+run: npm run test:browser -- --project=\$\{\{ matrix.suite \}\}/,
+    /if: matrix.suite != 'performance'\n\s+run: npm run test:browser -- --project=\$\{\{ matrix.suite \}\} --shard=\$\{\{ matrix.shard \}\}\n/,
   );
   assert.match(
     validate,
@@ -84,7 +97,7 @@ test("release validates one shared build in isolated jobs without weakening gate
   );
   assert.match(
     validate,
-    /name: validation-diagnostics-\$\{\{ matrix.suite \}\}/,
+    /name: validation-diagnostics-\$\{\{ matrix.label \}\}/,
   );
   assert.match(build, /if: \$\{\{ always\(\) \}\}/);
   assert.match(build, /needs: \[prepare, validate\]/);
@@ -137,4 +150,62 @@ test("the required build check rejects failed, skipped, or cancelled validation"
       );
     }
   }
+});
+
+test("WebKit shards partition the maintained journeys without gaps or duplicates", () => {
+  const env = { ...process.env };
+  // Listing must return JSON on stdout even when the enclosing browser run
+  // has configured its own report file. No browser or preview is launched.
+  for (const key of [
+    "PLAYWRIGHT_JSON_OUTPUT_FILE",
+    "PLAYWRIGHT_JSON_OUTPUT_NAME",
+    "PLAYWRIGHT_JSON_OUTPUT_DIR",
+  ])
+    delete env[key];
+
+  type Suite = {
+    suites?: Suite[];
+    specs?: { id: string; tests: { projectName: string }[] }[];
+  };
+  const list = (shard?: string) => {
+    const result = spawnSync(
+      process.execPath,
+      [
+        "node_modules/@playwright/test/cli.js",
+        "test",
+        "--list",
+        "--project=webkit",
+        "--reporter=json",
+        ...(shard ? [`--shard=${shard}`] : []),
+      ],
+      {
+        cwd: new URL("..", import.meta.url),
+        env,
+        encoding: "utf8",
+        timeout: 30_000,
+        maxBuffer: 8 * 1024 * 1024,
+      },
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    const report = JSON.parse(result.stdout) as Suite & { errors?: unknown[] };
+    assert.deepEqual(report.errors ?? [], []);
+    const ids: string[] = [];
+    const collect = (suite: Suite) => {
+      for (const spec of suite.specs ?? [])
+        for (const test of spec.tests) {
+          assert.equal(test.projectName, "webkit");
+          ids.push(spec.id);
+        }
+      for (const child of suite.suites ?? []) collect(child);
+    };
+    collect(report);
+    assert.ok(ids.length > 0, `Empty journey list for ${shard ?? "all"}.`);
+    assert.equal(new Set(ids).size, ids.length);
+    return ids;
+  };
+  const all = list();
+  const shards = [...list("1/2"), ...list("2/2")];
+  assert.equal(new Set(shards).size, shards.length, "Shard overlap.");
+  assert.deepEqual(shards.sort(), all.sort(), "Missing or extra journeys.");
 });
