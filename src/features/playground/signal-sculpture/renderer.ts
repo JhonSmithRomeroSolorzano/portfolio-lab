@@ -8,7 +8,10 @@ import { createSculptureProjection } from "./projection";
 import { createSculptureMorph } from "./morph";
 
 /** Canvas owns pixels and the clock; React owns controls, not per-frame state. */
-export function createSculptureRenderer(canvas: HTMLCanvasElement) {
+export function createSculptureRenderer(
+  canvas: HTMLCanvasElement,
+  onUnavailable: () => void = () => {},
+) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return undefined;
   const count = window.matchMedia("(max-width: 600px)").matches ? 720 : 1800;
@@ -20,6 +23,7 @@ export function createSculptureRenderer(canvas: HTMLCanvasElement) {
   let transition = 1;
   let pulse = 10;
   let playing = false;
+  let disposed = false;
   let frame = 0;
   let previous = 0;
   let width = 1;
@@ -29,7 +33,7 @@ export function createSculptureRenderer(canvas: HTMLCanvasElement) {
   let colors: string[] = [];
 
   function draw() {
-    if (!ctx) return;
+    if (!ctx || disposed) return;
     ctx.clearRect(0, 0, width, height);
     // A full, slow turn makes the monogram's perspective/depth perceptible.
     // The same paused clock keeps rotation frozen between explicit plays.
@@ -67,7 +71,7 @@ export function createSculptureRenderer(canvas: HTMLCanvasElement) {
       points = morph.sample(transition);
     }
     draw();
-    frame = requestAnimationFrame(tick);
+    if (playing) frame = requestAnimationFrame(tick);
   }
   function pause() {
     playing = false;
@@ -85,6 +89,20 @@ export function createSculptureRenderer(canvas: HTMLCanvasElement) {
     );
     draw();
   });
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    pause();
+    stopObserving();
+    canvas.removeEventListener("contextlost", lost);
+  }
+  function lost(event: Event) {
+    // This visit keeps its SVG fallback; do not restore an unused context.
+    event.preventDefault();
+    dispose();
+    onUnavailable();
+  }
+  canvas.addEventListener("contextlost", lost);
   return {
     settle() {
       points = morph.sample(1);
@@ -103,7 +121,7 @@ export function createSculptureRenderer(canvas: HTMLCanvasElement) {
       draw();
     },
     play() {
-      if (playing) return;
+      if (playing || disposed) return;
       playing = true;
       frame = requestAnimationFrame(tick);
     },
@@ -121,9 +139,6 @@ export function createSculptureRenderer(canvas: HTMLCanvasElement) {
       pointer = { x: 0, y: 0 };
       pointerTarget = { x: 0, y: 0 };
     },
-    dispose() {
-      pause();
-      stopObserving();
-    },
+    dispose,
   };
 }

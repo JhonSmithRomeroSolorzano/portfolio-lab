@@ -25,7 +25,9 @@ export function SignalSculpture() {
   );
   useEffect(() => {
     if (!canvas.current) return;
-    renderer.current = createSculptureRenderer(canvas.current);
+    renderer.current = createSculptureRenderer(canvas.current, () =>
+      setAvailable(false),
+    );
     setAvailable(Boolean(renderer.current));
     return () => {
       renderer.current?.dispose();

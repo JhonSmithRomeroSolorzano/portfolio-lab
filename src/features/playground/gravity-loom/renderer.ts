@@ -69,11 +69,7 @@ export function createLoomRenderer(
     if (unavailable) return;
     const ctx = surface.prepare(paintPalette, revision, width, height, ratio);
     if (ctx === null) {
-      unavailable = true;
-      pause();
-      stopObserving();
-      surface.dispose();
-      onUnavailable();
+      fail();
       return;
     }
     if (!ctx) return;
@@ -190,6 +186,23 @@ export function createLoomRenderer(
       draw();
     },
   );
+  function dispose() {
+    pause();
+    unavailable = true;
+    stopObserving();
+    host.removeEventListener("contextlost", fail, true);
+    surface.dispose();
+  }
+  function fail(event?: Event) {
+    // Allocation failure has no event; context loss opts out of restoration.
+    event?.preventDefault();
+    if (unavailable) return;
+    dispose();
+    onUnavailable();
+  }
+  // The non-bubbling event is captured by the stable host, including after a
+  // palette change renews its one visible canvas.
+  host.addEventListener("contextlost", fail, true);
   return {
     configure(
       next: readonly LoomPoint[],
@@ -275,11 +288,6 @@ export function createLoomRenderer(
       frame = requestAnimationFrame(tick);
     },
     pause,
-    dispose() {
-      pause();
-      unavailable = true;
-      stopObserving();
-      surface.dispose();
-    },
+    dispose,
   };
 }

@@ -72,7 +72,7 @@ export function GravityLoom() {
   useEffect(() => {
     if (playing) renderer.current?.play();
     else releaseGesture();
-  }, [playing, reduced, inView, visible, releaseGesture]);
+  }, [playing, reduced, inView, visible, available, releaseGesture]);
   useEffect(() => {
     if (!canvasHost.current) return;
     renderer.current = createLoomRenderer(canvasHost.current, () =>
