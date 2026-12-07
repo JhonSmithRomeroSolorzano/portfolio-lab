@@ -125,7 +125,10 @@ function canvasFixture(record = false) {
       return buffer.node;
     },
   };
+  const events = new EventTarget();
   const host = {
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
     ownerDocument: document,
     getBoundingClientRect: () => ({ width: 318, height: 318 }),
     append(node: HTMLCanvasElement) {

@@ -649,6 +649,21 @@ Signal Sculpture's pure domain geometry supplies stable particle identities and 
 
 Gravity Loom uses a separate pure field model: softened attraction, tangential swirl, damping, a speed cap, and reflected safety boundaries. Its fixed 1/60-second steps illustrate kinetic art, not physical orbits. The feature-local renderer caps frame catch-up, keeps at most 90 points per thread, and uses 48 mobile/96 desktop threads with drawing resolution capped at 2×. Live configuration edits preserve particles, velocities, and histories; only Reset rebuilds them. Initial previews retain their final velocities and positions so Play does not jump back to seeds. Held points receive a stronger radial pull, briefly retained after release or a keyboard nudge. Pointer capture owns drag continuation; coordinates update the renderer through a ref and commit to React on release, avoiding control-tree renders on every pointer move. Native movement controls and focused-field arrow keys provide non-drag alternatives. Interruption clears the gesture and capture as well as playback. Reduced motion instead rebuilds deterministic static drawings on input, and SVG covers unavailable canvas. Resize/theme subscriptions and animation frames are released on cleanup. Gravity Loom shares `useViewportPlayback` with Jet Engine. Its effect also observes individual visibility/motion signals to release a captured gesture during interruptions even when the reduced-motion drawing is already static. Pause, Reset, Escape, and pointer cancellation clear playback intent; drag/steering or Play enables it. Frame updates stay in the feature renderer.
 
+Signal Sculpture and Gravity Loom treat a lost 2D context as unavailable for the
+rest of the mounted visit. Their renderers cancel animation, disconnect canvas
+observations and remove the loss listener before notifying React. The loss handler
+cancels the browser's default context restoration, avoiding an unused recovered
+buffer. Existing SVG
+artwork retains the selected form or field controls; a later context restoration,
+theme change or resize does not restart the failed renderer. Loom listens in the
+capture phase on its stable host because `contextlost` does not bubble and palette
+changes replace the child canvas. Its paint surface releases the failed backing
+storage. Losing availability also releases an active Loom pointer capture and
+commits its last live position, including when reduced motion already kept playback
+stopped. Browser checks inject the platform event while playing and paused, then
+exercise keyboard controls, appearance, resize and Reset; these checks verify the
+failure contract, not physical-device memory exhaustion or driver recovery.
+
 Each depth-sorted Sculpture particle paints its translucent halo, then its core,
 separately. Combining particles into a single filled path changes overlap
 compositing and is not an equivalent optimization. A cached unit-circle path can
