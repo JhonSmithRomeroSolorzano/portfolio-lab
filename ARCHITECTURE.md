@@ -601,6 +601,13 @@ Production build order is deliberate: strict application/test and isolated-domai
 
 Playwright owns its preview process in local runs and CI; it never silently reuses an existing server. `PLAYWRIGHT_PORT` defaults to 4173 and is validated as a decimal TCP port (1–65535) before interpolation. One normalized value drives the loopback base/readiness URLs and the strict-port preview command. A busy port aborts before journeys and leaves the unrelated server alone. Configuration/subprocess tests exercise default and overridden ports, invalid input, and real occupied-port rejection in local/CI modes without launching browsers. This guards server ownership, not whether local `dist/` was freshly built; the [documented local build step](README.md#run-locally) remains required. Browser validation never rebuilds the shared CI artifact, and workflow tests also reject implicit browser-test lifecycle hooks. Runtime application behavior and browser assertion/retry budgets are unchanged.
 
+The mobile performance gate reads numeric LCP, CLS, and TBT from three sequential
+Lighthouse runs and applies the existing median budgets, rather than gating on a
+category score. Lighthouse 13.7 updates its trace engine and Lantern LCP analysis;
+changes across audit versions alone do not establish an application speedup.
+Tooling upgrades must pass the unchanged budgets using the matching Playwright
+browser, and the three JSON samples retain the audit version for comparisons.
+
 Accessibility scans use the development-only `@axe-core/playwright` adapter and
 axe-core 4.14.1. Its corrected positioned-element grid applies to overlays such as
 Motion settings. The open panel is scanned in both themes at short landscape
