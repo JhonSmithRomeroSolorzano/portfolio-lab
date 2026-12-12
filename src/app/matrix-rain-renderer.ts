@@ -217,6 +217,7 @@ export function createMatrixRain(
   }
 
   function draw() {
+    if (disposed) return;
     const revealTime = (time - nameStarted) * 1000;
     const repaintName =
       nameLightingDirty ||
@@ -349,6 +350,7 @@ export function createMatrixRain(
     frame = requestAnimationFrame(tick);
   }
   function sync() {
+    if (disposed) return;
     cancelAnimationFrame(frame);
     frame = 0;
     host.dataset.playing = String(playing());
@@ -432,24 +434,44 @@ export function createMatrixRain(
   host.dataset.renderer = "canvas";
   sync();
 
+  const surfaces = [canvas, atlas, nameLight, nameBloom];
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    cancelAnimationFrame(frame);
+    cancelAnimationFrame(layoutFrame);
+    stopObserving();
+    resize?.disconnect();
+    window.removeEventListener("scroll", scheduleLayout);
+    window.removeEventListener(RAIN_NAME_CHANGE, nameChanged);
+    document.removeEventListener("visibilitychange", sync);
+    motion.removeEventListener("change", sync);
+    completeName();
+    if (name) {
+      name.heading.dataset.namePlaying = "false";
+      name.activate(false);
+    }
+    delete host.dataset.renderer;
+    host.dataset.playing = "false";
+    for (const surface of surfaces) {
+      surface.removeEventListener("contextlost", lost);
+      surface.width = surface.height = 1;
+    }
+  }
+  function lost(event: Event) {
+    // Keep the existing static SVG and plain heading for this mounted visit.
+    // Restoring an unused context must not hide that readable fallback again.
+    event.preventDefault();
+    dispose();
+  }
+  for (const surface of surfaces) surface.addEventListener("contextlost", lost);
+
   return {
     setPaused(value) {
+      if (disposed) return;
       paused = value;
       sync();
     },
-    dispose() {
-      disposed = true;
-      cancelAnimationFrame(frame);
-      cancelAnimationFrame(layoutFrame);
-      stopObserving();
-      resize?.disconnect();
-      window.removeEventListener("scroll", scheduleLayout);
-      window.removeEventListener(RAIN_NAME_CHANGE, nameChanged);
-      name?.activate(false);
-      nameLight.width = nameLight.height = 1;
-      nameBloom.width = nameBloom.height = 1;
-      document.removeEventListener("visibilitychange", sync);
-      motion.removeEventListener("change", sync);
-    },
+    dispose,
   };
 }
