@@ -31,6 +31,7 @@ export function createEngineRenderer(
     angle = 0,
     clock = 0,
     playing = false,
+    disposed = false,
     still = false,
     frame = 0,
     previous = 0;
@@ -73,7 +74,7 @@ export function createEngineRenderer(
           ) as [number, number, number]);
   }
   function draw() {
-    if (!ctx || !raster || !image) return;
+    if (disposed || !ctx || !raster || !image) return;
     const r = raster,
       power = enginePower(spool),
       faces = engineFaces(angle, deployment);
@@ -215,6 +216,7 @@ export function createEngineRenderer(
     previous = 0;
   }
   function tick(now: number) {
+    if (disposed || !playing) return;
     const elapsed = previous ? Math.max(0, (now - previous) / 1000) : 0;
     previous = now;
     // Control easing follows elapsed time even below 20fps; particle/rotation
@@ -242,13 +244,30 @@ export function createEngineRenderer(
     },
     1.5,
   );
-  const lost = () => {
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
     pause();
+    stopObserving();
+    canvas.removeEventListener("contextlost", lost);
+    image = undefined;
+    raster = guideRaster = undefined;
+    guides = [];
+    exhaust = [];
+    canvas.width = canvas.height = 1;
+  }
+  function lost(event: Event) {
+    // The SVG owns the rest of this visit; unused restoration must not retain
+    // the raster buffers or revive environmental/control-driven drawing.
+    event.preventDefault();
+    if (disposed) return;
+    dispose();
     onFailure();
-  };
+  }
   canvas.addEventListener("contextlost", lost);
   return {
     configure(speed: number, reduced: boolean, mode: ThrustMode = "forward") {
+      if (disposed) return;
       target = speed;
       reverseTarget = mode === "reverse" ? 1 : 0;
       still = reduced;
@@ -260,23 +279,20 @@ export function createEngineRenderer(
       }
     },
     play() {
-      if (playing || still || target === 0) return;
+      if (disposed || playing || still || target === 0) return;
       playing = true;
       previous = 0;
       frame = requestAnimationFrame(tick);
     },
     pause,
     reset(speed: number) {
+      if (disposed) return;
       pause();
       target = spool = speed;
       reverseTarget = deployment = 0;
       angle = clock = 0;
       draw();
     },
-    dispose() {
-      pause();
-      stopObserving();
-      canvas.removeEventListener("contextlost", lost);
-    },
+    dispose,
   };
 }
