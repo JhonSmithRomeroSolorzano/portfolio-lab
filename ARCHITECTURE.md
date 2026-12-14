@@ -177,6 +177,15 @@ an image does not itself request playback.
 
 React owns engine settings and playback, not per-frame updates. The opt-in shared `useViewportPlayback` gates playback on the drawing’s actual intersection, document visibility, renderer availability, and reduced motion. Its separate requested-playback state starts enabled; Pause, Reset, and zero speed disable it until an explicit Play or speed change. Offscreen/hidden interruptions preserve that intent. When intersection changes arrive in a batch, the latest entry owns viewport state. The hook cleans up its observer and listeners and uses geometry checks on scroll/resize without IntersectionObserver. Reduced motion redraws a still at the selected setting. Canvas denial retains depth-clipped SVG blade faces and air routes; missing art stops playback and offers a reload. Pixel ratio remains capped at 1.5 and frame catch-up at 50ms, with observers/listeners/frames released on cleanup. Static SVG sizes and visibility data stay within their existing art/JavaScript budgets. Cache Rescue retains its original request map.
 
+Jet Engine also treats `contextlost` as permanent SVG recovery for the mounted
+visit. Disposal stops its frame and environmental observation, removes the loss
+listener, releases image/depth/guide caches and shrinks the backing store to 1×1.
+It is idempotent; later configuration, reset, playback, restoration, resize or theme
+notifications cannot restart hidden raster work. The existing SVG still responds
+to speed, reverse thrust and reset, while animation remains unavailable. Browser
+fault injection covers running, paused and reduced-motion visits in both themes;
+it establishes cleanup behavior, not physical GPU or memory-pressure recovery.
+
 ### Jet Engine model and authoring
 
 The centered illustration hangs from a cropped wing and pylon; the longitudinal
