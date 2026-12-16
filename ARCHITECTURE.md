@@ -620,6 +620,15 @@ Production build order is deliberate: strict application/test and isolated-domai
 
 Playwright owns its preview process in local runs and CI; it never silently reuses an existing server. `PLAYWRIGHT_PORT` defaults to 4173 and is validated as a decimal TCP port (1–65535) before interpolation. One normalized value drives the loopback base/readiness URLs and the strict-port preview command. A busy port aborts before journeys and leaves the unrelated server alone. Configuration/subprocess tests exercise default and overridden ports, invalid input, and real occupied-port rejection in local/CI modes without launching browsers. This guards server ownership, not whether local `dist/` was freshly built; the [documented local build step](README.md#run-locally) remains required. Browser validation never rebuilds the shared CI artifact, and workflow tests also reject implicit browser-test lifecycle hooks. Runtime application behavior and browser assertion/retry budgets are unchanged.
 
+Preview ownership includes Vite’s plugin and process resources, not just its HTTP
+listener. The performance runner awaits `PreviewServer.close()` after successful
+or failed audits. Vite 8.4.4 also closes partial preview setup before rejecting an
+occupied strict port; the caller has no returned handle on that path. Real-server
+regressions check shutdown hooks, exact SIGTERM-listener restoration and retention
+of the unrelated port owner, alongside ordinary built-file serving and closure.
+This dependency update leaves the Node baseline, browser revisions, application
+behavior and release budgets unchanged.
+
 The mobile performance gate reads numeric LCP, CLS, and TBT from three sequential
 Lighthouse runs and applies the existing median budgets, rather than gating on a
 category score. Lighthouse 13.7 updates its trace engine and Lantern LCP analysis;
@@ -641,6 +650,17 @@ TypeScript 6.0 is compatible with the installed typescript-eslint 8 tooling. The
 ESLint applies recommended JavaScript rules to first-party `.js`, `.mjs`, and `.cjs` files, alongside the existing TypeScript and React-hook rules. Explicit readonly Node globals are scoped to tooling under `scripts/` and the ESLint configuration, not application/domain code. Serialized browser callbacks in the Node profiling tools access browser objects through `globalThis`, matching the existing engine profiler. Vendor, archive, and generated-output exclusions remain unchanged. Configuration tests check the actual resolved rules, rejected fixtures, supported globals, and exclusions. ESLint 10.16 types `calculateConfigForFile` as a resolved configuration or `undefined`, with generic language options. Tests assert that maintained files have configurations and rules, validate globals before reading them, and require ignored paths to return `undefined`; no casts or weaker type checks hide a missing configuration. Linting does not add JavaScript type checking or execute optional profiling captures.
 
 Lint tooling resolves patched minimatch through its upstream-declared ranges: ESLint 10.16 and config-array 0.23.7 require `^11.0.5`, and `@typescript-eslint/typescript-estree` requires `^11.0.1`. The lockfile deduplicates these consumers to 11.0.10. This patch addresses [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w): an own `__proto__` option must not change the cached matcher used by later case-sensitive calls. A regression exercises the matcher resolved from ESLint, alongside real lint discovery/configuration checks. The temporary `minimatch@^10` → `11.0.4` override for [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) is no longer needed; no consumer is forced across a declared major boundary. These are development dependencies and do not enter the browser bundle. Lint configuration/ignore tests and real nested/brace-glob discovery retain coverage of this project's usage. Dependency updates still require a clean install, full audit, those lint checks, and the release gates; upstream ranges do not replace validation. Node/TypeScript baselines, lint rules, and audit thresholds remain unchanged.
+
+Babel’s `core` and `helper-compilation-targets` resolve `semver` 6.3.2 within
+their declared `^6.3.1` ranges. This patch addresses
+[GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6), excessive
+CPU use while parsing long comparator prefixes. The separate typescript-estree
+consumer already resolves patched 7.8.6. No override or direct dependency is added;
+these parsers remain development tooling, outside the browser bundle. A regression
+loads each Babel consumer’s actual resolution in a child process, checks long
+valid/invalid prefixes and ordinary runtime-range semantics, and terminates after
+five seconds if parsing stalls. That limit contains a vulnerable regression; it
+is not a benchmark or a claim that the portfolio accepts untrusted version ranges.
 
 The development dependency graph resolves `cross-spawn` to 7.1.2 through
 ESLint's `^7.0.6` range, without overrides or direct dependency changes. This
