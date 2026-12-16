@@ -651,6 +651,17 @@ ESLint applies recommended JavaScript rules to first-party `.js`, `.mjs`, and `.
 
 Lint tooling resolves patched minimatch through its upstream-declared ranges: ESLint 10.16 and config-array 0.23.7 require `^11.0.5`, and `@typescript-eslint/typescript-estree` requires `^11.0.1`. The lockfile deduplicates these consumers to 11.0.10. This patch addresses [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w): an own `__proto__` option must not change the cached matcher used by later case-sensitive calls. A regression exercises the matcher resolved from ESLint, alongside real lint discovery/configuration checks. The temporary `minimatch@^10` → `11.0.4` override for [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) is no longer needed; no consumer is forced across a declared major boundary. These are development dependencies and do not enter the browser bundle. Lint configuration/ignore tests and real nested/brace-glob discovery retain coverage of this project's usage. Dependency updates still require a clean install, full audit, those lint checks, and the release gates; upstream ranges do not replace validation. Node/TypeScript baselines, lint rules, and audit thresholds remain unchanged.
 
+Babel’s `core` and `helper-compilation-targets` resolve `semver` 6.3.2 within
+their declared `^6.3.1` ranges. This patch addresses
+[GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6), excessive
+CPU use while parsing long comparator prefixes. The separate typescript-estree
+consumer already resolves patched 7.8.6. No override or direct dependency is added;
+these parsers remain development tooling, outside the browser bundle. A regression
+loads each Babel consumer’s actual resolution in a child process, checks long
+valid/invalid prefixes and ordinary runtime-range semantics, and terminates after
+five seconds if parsing stalls. That limit contains a vulnerable regression; it
+is not a benchmark or a claim that the portfolio accepts untrusted version ranges.
+
 The development dependency graph resolves `cross-spawn` to 7.1.2 through
 ESLint's `^7.0.6` range, without overrides or direct dependency changes. This
 includes the [Windows batch argument injection fix](https://github.com/advisories/GHSA-ghv9-86vm-4v8m).
