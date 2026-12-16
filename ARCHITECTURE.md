@@ -620,6 +620,15 @@ Production build order is deliberate: strict application/test and isolated-domai
 
 Playwright owns its preview process in local runs and CI; it never silently reuses an existing server. `PLAYWRIGHT_PORT` defaults to 4173 and is validated as a decimal TCP port (1–65535) before interpolation. One normalized value drives the loopback base/readiness URLs and the strict-port preview command. A busy port aborts before journeys and leaves the unrelated server alone. Configuration/subprocess tests exercise default and overridden ports, invalid input, and real occupied-port rejection in local/CI modes without launching browsers. This guards server ownership, not whether local `dist/` was freshly built; the [documented local build step](README.md#run-locally) remains required. Browser validation never rebuilds the shared CI artifact, and workflow tests also reject implicit browser-test lifecycle hooks. Runtime application behavior and browser assertion/retry budgets are unchanged.
 
+Preview ownership includes Vite’s plugin and process resources, not just its HTTP
+listener. The performance runner awaits `PreviewServer.close()` after successful
+or failed audits. Vite 8.4.4 also closes partial preview setup before rejecting an
+occupied strict port; the caller has no returned handle on that path. Real-server
+regressions check shutdown hooks, exact SIGTERM-listener restoration and retention
+of the unrelated port owner, alongside ordinary built-file serving and closure.
+This dependency update leaves the Node baseline, browser revisions, application
+behavior and release budgets unchanged.
+
 The mobile performance gate reads numeric LCP, CLS, and TBT from three sequential
 Lighthouse runs and applies the existing median budgets, rather than gating on a
 category score. Lighthouse 13.7 updates its trace engine and Lantern LCP analysis;

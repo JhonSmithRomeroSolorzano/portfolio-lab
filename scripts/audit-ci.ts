@@ -45,7 +45,5 @@ try {
   }
   console.log("Mobile Lighthouse medians:", assertPerformanceBudget(samples));
 } finally {
-  await new Promise<void>((resolve, reject) =>
-    server.httpServer?.close((error) => (error ? reject(error) : resolve())),
-  );
+  await server.close();
 }
