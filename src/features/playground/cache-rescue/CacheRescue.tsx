@@ -41,6 +41,14 @@ export function CacheRescue() {
     togglePlayback,
   } = useCacheRescue();
   const launch = useRef<HTMLButtonElement>(null);
+  const focusNextLaunch = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusNextLaunch.current) return;
+    focusNextLaunch.current = false;
+    // The new challenge and cleared prediction must exist before native focus
+    // reads their geometry or exposes the launch control's context.
+    launch.current?.focus();
+  }, [round]);
   const predictionPanel = useRef<HTMLDetailsElement>(null);
   useLayoutEffect(() => {
     if (!predictionError) return;
@@ -182,8 +190,8 @@ export function CacheRescue() {
           <button
             className="cache-next"
             onClick={() => {
+              focusNextLaunch.current = true;
               reset((round + 1) % ROUNDS.length);
-              launch.current?.focus();
             }}
           >
             {round === 2 ? "Back to the first challenge" : "Next challenge →"}

@@ -152,8 +152,26 @@ for (const width of [390, 1440]) {
         await expect(page.locator(".cache-feedback")).toContainText(
           "24 replies delivered",
         );
+        // Record the challenge exposed to assistive technology when focus lands.
+        // The next challenge must be committed before its launch control is focused.
+        await launch.evaluate((button) => {
+          button.addEventListener(
+            "focus",
+            () => {
+              button.dataset.focusedChallenge =
+                document
+                  .querySelector('.cache-rounds button[aria-pressed="true"]')
+                  ?.getAttribute("aria-label") ?? "";
+            },
+            { once: true },
+          );
+        });
         await activate(page.getByRole("button", { name: /Next challenge/ }));
         await expect(launch).toBeFocused();
+        await expect(launch).toHaveAttribute(
+          "data-focused-challenge",
+          /^Challenge 02:/,
+        );
         await expect(input).toBeEnabled();
         await expect(launch).toBeInViewport({ ratio: 1 });
         const reset = page.locator(".cache-reset");
