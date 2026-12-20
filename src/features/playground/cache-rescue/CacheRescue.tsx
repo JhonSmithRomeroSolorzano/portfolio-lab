@@ -47,7 +47,15 @@ export function CacheRescue() {
     focusNextLaunch.current = false;
     // The new challenge and cleared prediction must exist before native focus
     // reads their geometry or exposes the launch control's context.
-    launch.current?.focus();
+    const control = launch.current;
+    if (!control) return;
+    control.focus({ preventScroll: true });
+    // Some browsers retain focus without revealing it after the reset reflow.
+    control.scrollIntoView({
+      behavior: "instant",
+      block: "center",
+      inline: "nearest",
+    });
   }, [round]);
   const predictionPanel = useRef<HTMLDetailsElement>(null);
   useLayoutEffect(() => {
