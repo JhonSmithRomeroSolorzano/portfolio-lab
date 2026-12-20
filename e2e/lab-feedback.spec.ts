@@ -152,14 +152,72 @@ for (const width of [390, 1440]) {
         await expect(page.locator(".cache-feedback")).toContainText(
           "24 replies delivered",
         );
+        // Record the challenge exposed to assistive technology when focus lands.
+        // The next challenge must be committed before its launch control is focused.
+        await launch.evaluate((button) => {
+          button.addEventListener(
+            "focus",
+            () => {
+              button.dataset.focusedChallenge =
+                document
+                  .querySelector('.cache-rounds button[aria-pressed="true"]')
+                  ?.getAttribute("aria-label") ?? "";
+            },
+            { once: true },
+          );
+        });
         await activate(page.getByRole("button", { name: /Next challenge/ }));
         await expect(launch).toBeFocused();
+        await expect(launch).toHaveAttribute(
+          "data-focused-challenge",
+          /^Challenge 02:/,
+        );
         await expect(input).toBeEnabled();
         await expect(launch).toBeInViewport({ ratio: 1 });
         const reset = page.locator(".cache-reset");
         await activate(reset);
         await expect(reset).toBeFocused();
       });
+
+      if (width === 390) {
+        test("next challenge reveals its launch control when native focus does not scroll", async ({
+          page,
+        }) => {
+          await page.addInitScript(() => {
+            const focus = HTMLElement.prototype.focus;
+            HTMLElement.prototype.focus = function (options) {
+              if (this.matches(".cache-launch")) {
+                this.dataset.nativeFocusWithoutScroll = "true";
+                return focus.call(this, { ...options, preventScroll: true });
+              }
+              return focus.call(this, options);
+            };
+          });
+          await page.goto("/?review=cache-focus#cache-rescue");
+          const launch = page.getByRole("button", {
+            name: "Send & see the result",
+            exact: true,
+          });
+          await activate(launch);
+          await expect(page.locator(".cache-feedback")).toContainText(
+            "24 replies delivered",
+          );
+          await launch.evaluate((button) =>
+            button.removeAttribute("data-native-focus-without-scroll"),
+          );
+          await activate(page.getByRole("button", { name: /Next challenge/ }));
+          await expect(launch).toHaveAttribute(
+            "data-native-focus-without-scroll",
+            "true",
+          );
+          await expect(launch).toBeFocused();
+          await expect(launch).toBeInViewport({ ratio: 1 });
+          await expect(
+            page.getByRole("button", { name: "Challenge 02: A rolling wave" }),
+          ).toHaveAttribute("aria-pressed", "true");
+          await expect(page).toHaveURL(/\?review=cache-focus#cache-rescue$/);
+        });
+      }
 
       test("garden visited states suppress repeat activation and reset retains keyboard focus", async ({
         page,
