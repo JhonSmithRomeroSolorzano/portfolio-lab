@@ -1,4 +1,13 @@
 import { expect, test } from "@playwright/test";
+import {
+  attachLoomFocusDiagnostics,
+  installLoomFocusDiagnostics,
+} from "./helpers/loom-focus-diagnostics";
+
+test.beforeEach(async ({ page }) => installLoomFocusDiagnostics(page));
+test.afterEach(async ({ page }, info) =>
+  attachLoomFocusDiagnostics(page, info),
+);
 
 for (const width of [390, 1280]) {
   for (const limit of ["full", "empty"] as const) {

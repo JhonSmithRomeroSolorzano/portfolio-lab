@@ -758,6 +758,16 @@ the control without changing manual pause or reduced-motion behavior. Browser
 regressions cover both limits, repeated activation and recovery at mobile/desktop
 widths in both themes; they do not replace human assistive-technology review.
 
+The limit-focus checks retain up to 32 capture-phase keydown/keyup geometry
+samples and attach them with final focus/viewport state only on failure. This
+separates an already-offscreen control from displacement during activation;
+`locator.press()` does not itself assert viewport visibility. The probe never
+focuses, scrolls, cancels input, or adds a timer. Geometry reads can affect timing,
+so these diagnostics are evidence, not a fix for intermittent native scrolling.
+Deterministic static-page probes move a focused button before or during activation
+to verify that distinction. Existing product assertions, deadlines and retries
+remain unchanged; native-keyboard and physical-device investigation is separate.
+
 Flow and strength settings affect future Loom simulation steps. In normal motion mode, changing only these settings preserves the canvas pixels until the next frame; it does not repaint identical paused paths. Attractor changes and reduced-motion settings still redraw immediately. This also avoids small rasterization differences on repeated WebKit paints without relaxing pixel-stability checks.
 
 Loom's feature-local `viewport.ts` maps normalized coordinates independently across the rectangle's width and height, with a 24px handle inset (reduced only for very small fields). Canvas painting, pointer conversion/hit testing, and the resized SVG fallback share that mapping. Pointer conversion excludes the stage border. Attractors and particles are bounded to ±1 on each axis, with soft steering near the outer edge rather than a central square, so edge-positioned handles remain useful to the live field. Resizing preserves normalized positions and trajectory history; SVG observes its container only while canvas is unavailable.
