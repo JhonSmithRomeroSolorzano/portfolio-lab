@@ -631,7 +631,7 @@ behavior and release budgets unchanged.
 
 The mobile performance gate reads numeric LCP, CLS, and TBT from three sequential
 Lighthouse runs and applies the existing median budgets, rather than gating on a
-category score. Lighthouse 13.7 updates its trace engine and Lantern LCP analysis;
+category score. Lighthouse 13.8 changes gathering waits and its trace engine;
 changes across audit versions alone do not establish an application speedup.
 Tooling upgrades must pass the unchanged budgets using the matching Playwright
 browser, and the three JSON samples retain the audit version for comparisons.
@@ -670,8 +670,8 @@ file-discovery tests, the production build and the existing release gates cover
 this integration; macOS and Linux checks do not establish native Windows
 execution coverage.
 
-Lighthouse's `puppeteer-core` dependency resolves `ws` to 8.23.1 within its
-declared `^8.23.0` range. This includes the bounded automatic-pong queue fix for
+Lighthouse's `puppeteer-core` dependency resolves `ws` to 8.23.2 within its
+declared `^8.23.1` range. This includes the bounded automatic-pong queue fix for
 [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr), which
 prevents an unresponsive peer from growing that queue indefinitely. The package
 is development tooling and does not enter the static browser bundle. The
@@ -686,6 +686,12 @@ The verify job also downloads that run's `production-dist` with digest-mismatch 
 Preparation and validation use the same pinned browser container as their execution environment, not as an application deployment target. It supplies browser binaries and OS libraries; the lockfile supplies JavaScript dependencies. Their Playwright versions/digests must agree, enforced by [the release-toolchain check](tests/release-toolchain.test.ts). Workflow contract tests check complete matrix coverage, unique diagnostic labels, and artifact handoff. They enumerate the actual WebKit suite and both shards to reject missing or duplicated journeys without launching browsers, and execute the aggregate shell guard across successful, failed, skipped, cancelled, and missing dependency results. These source-level checks do not replace executing the workflow on GitHub.
 
 Playwright dependency updates include both container pins in the same review, including patch releases: a runner patch can also roll its browser executables. Resolve the matching Noble tag through the [Microsoft Container Registry](https://mcr.microsoft.com/v2/playwright/tags/list), hash the returned manifest/index bytes, and compare that hash with its `Docker-Content-Digest` header before pinning the digest. Review upstream browser and runner behavior changes, then run the code/build, browser, and performance gates against the updated environment. A dependency-only bot PR that leaves either image behind is incomplete; the version guard must continue to reject it.
+
+Playwright 1.66 uses Chromium 160 and WebKit 27.2. Its optional conditional/deferred
+retries, visible-only locators and per-project servers are not enabled here: the
+existing numeric retry budget, locator semantics and one owned production preview
+remain unchanged. Browser upgrades must satisfy the same geometry, pixel, focus
+and accessibility assertions rather than obtaining a pass by changing those policies.
 
 Connection progress uses schema version 2 under the existing storage key, preserving version 1 boards through migration. Attempt rotations are monotonic across Undo, hint assistance is sticky until reset, and best scores are updated by a pure domain function on connection completion. Migrated attempts have unknown rotation history and cannot create a record. Personal records use the same best-effort cross-tab synchronization as boards.
 
