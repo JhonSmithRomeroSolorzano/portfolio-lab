@@ -26,10 +26,15 @@ test("deployment CLI fails closed without the correct trusted manifest and uses 
     files: { "index.html": digest(html), "assets/app.js": digest("code") },
   };
   let remote = expected;
+  let failAsset = false;
   const requests: string[] = [];
   const server = createServer((req, res) => {
     assert.equal(req.headers["oai-sites-authorization"], undefined);
     requests.push(req.url!);
+    if (failAsset && req.url === "/assets/app.js") {
+      res.destroy();
+      return;
+    }
     res.end(
       req.url === "/release.json"
         ? JSON.stringify(remote)
@@ -132,6 +137,19 @@ test("deployment CLI fails closed without the correct trusted manifest and uses 
   assert.equal(explicit.status, 0, explicit.stderr);
   assert.equal(explicit.stdout.match(/Verified/g)?.length, 2);
   assert.equal(requests.length, 6);
+
+  requests.length = 0;
+  failAsset = true;
+  const disconnected = await run([url, "--manifest", "trusted manifest.json"]);
+  assert.notEqual(disconnected.status, 0);
+  assert.ok(
+    disconnected.stderr.includes(
+      `Deployment request failed for ${url}assets/app.js.`,
+    ),
+  );
+  assert.doesNotMatch(disconnected.stdout, /Verified/);
+  assert.deepEqual(requests, ["/release.json", "/", "/assets/app.js"]);
+  failAsset = false;
 
   requests.length = 0;
   remote = {

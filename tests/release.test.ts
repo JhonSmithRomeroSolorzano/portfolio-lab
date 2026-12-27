@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
+import { inspect } from "node:util";
 import {
   digest,
   parseRelease,
@@ -23,6 +24,78 @@ const originAwareChallenge = readFileSync(
   new URL("./fixtures/sites-origin-challenge.txt", import.meta.url),
   "utf8",
 ).trim();
+
+test("deployment transport failures identify the host and resource without exposing request details", async (t) => {
+  const paths = ["/release.json", "/", "/assets/app.js"];
+  for (const path of paths) {
+    for (const phase of ["headers", "body"] as const) {
+      for (const timedOut of [false, true]) {
+        await t.test(
+          `${path}: ${phase} ${timedOut ? "timeout" : "failure"}`,
+          async (t) => {
+            const requests: string[] = [];
+            const token = "fixture-private-credential";
+            const failure = timedOut
+              ? new DOMException(token, "TimeoutError")
+              : new TypeError(`transport detail ${token}`);
+            t.mock.method(
+              globalThis,
+              "fetch",
+              async (input: string | URL | Request, init?: RequestInit) => {
+                const url = new URL(String(input));
+                assert.equal(url.origin, privatePreview);
+                assert.equal(init?.redirect, "error");
+                assert.ok(init?.signal instanceof AbortSignal);
+                assert.equal(
+                  new Headers(init.headers).get("OAI-Sites-Authorization"),
+                  `Bearer ${token}`,
+                );
+                requests.push(url.pathname);
+                if (url.pathname === path) {
+                  if (phase === "headers") throw failure;
+                  return new Response(
+                    new ReadableStream({
+                      start(controller) {
+                        controller.error(failure);
+                      },
+                    }),
+                  );
+                }
+                return new Response(
+                  url.pathname === "/release.json"
+                    ? JSON.stringify(good)
+                    : url.pathname === "/"
+                      ? entryHtml
+                      : "code",
+                );
+              },
+            );
+            await assert.rejects(
+              verifyRelease(
+                new URL(`${privatePreview}/?private=query#fragment`),
+                good,
+                token,
+              ),
+              (error: unknown) => {
+                assert.ok(error instanceof Error);
+                assert.equal(
+                  error.message,
+                  `Deployment request ${timedOut ? "timed out" : "failed"} for ${privatePreview}${path}.`,
+                );
+                assert.doesNotMatch(
+                  inspect(error),
+                  /fixture-private-credential|private=query|fragment|transport detail/,
+                );
+                return true;
+              },
+            );
+            assert.deepEqual(requests, paths.slice(0, paths.indexOf(path) + 1));
+          },
+        );
+      }
+    }
+  }
+});
 test("release manifests reject path traversal, foreign URLs, empty or invalid fingerprints", () => {
   assert.deepEqual(parseRelease(good), good);
   for (const files of [
