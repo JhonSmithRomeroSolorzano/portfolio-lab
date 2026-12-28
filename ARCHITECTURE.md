@@ -631,8 +631,11 @@ behavior and release budgets unchanged.
 
 The mobile performance gate reads numeric LCP, CLS, and TBT from three sequential
 Lighthouse runs and applies the existing median budgets, rather than gating on a
-category score. Lighthouse 13.8 changes gathering waits and its trace engine;
-changes across audit versions alone do not establish an application speedup.
+category score. Lighthouse 13.9 updates trace processing and audit interpretation,
+including bootup-time filtering, source maps and navigation-error reporting. Its
+13.9.1 patch recognizes WAF/rate-limit responses; the loopback audit still consumes
+the unchanged numeric budgets. Changes across audit or browser versions alone do
+not establish an application speedup.
 Tooling upgrades must pass the unchanged budgets using the matching Playwright
 browser, and the three JSON samples retain the audit version for comparisons.
 
@@ -645,7 +648,7 @@ actual spoken output or replace the [human review](README.md#human-review).
 
 Vite 8 and React plugin 6 are upgraded together because the plugin requires Vite 8. The build uses Rolldown/Oxc and explicitly retains the previous ES2020, Edge 88, Firefox 78, Chrome 87, and Safari 14 transformation targets. These targets control generated syntax, not a claim of full application support on those browsers. Native optional imports, relative asset paths, and all asset/performance budgets remain unchanged.
 
-TypeScript 6.0 is compatible with the installed typescript-eslint 8 tooling. The main type-check configuration explicitly includes Node types for scripts and tests because TypeScript 6 no longer includes ambient type packages by default; the isolated domain configuration retains `types: []` and its DOM-free library. Node type definitions and the supported runtime now share the Node 26 major. Tooling and the optional API require Node 26.13+ within that major, and preparation, browser/performance validation, and deployment verification all pin Node 26.13.0. This is an intentional runtime migration, not just a declaration update: Node 22/24 support is retired so newer declarations cannot silently expand the API contract beyond supported runtimes. The browser artifact remains static; the Playwright container pins browser binaries and OS libraries independently of the explicitly selected Node runtime.
+TypeScript 6.0 stays within typescript-eslint 8.76’s declared `>=4.8.4 <6.1.0` peer range. The parser’s experimental native backends are not enabled. TypeScript 7 requires a separate compatible migration rather than bypassing peer resolution. The main type-check configuration explicitly includes Node types for scripts and tests because TypeScript 6 no longer includes ambient type packages by default; the isolated domain configuration retains `types: []` and its DOM-free library. Node type definitions and the supported runtime now share the Node 26 major. Tooling and the optional API require Node 26.13+ within that major, and preparation, browser/performance validation, and deployment verification all pin Node 26.13.0. This is an intentional runtime migration, not just a declaration update: Node 22/24 support is retired so newer declarations cannot silently expand the API contract beyond supported runtimes. The browser artifact remains static; the Playwright container pins browser binaries and OS libraries independently of the explicitly selected Node runtime.
 
 ESLint applies recommended JavaScript rules to first-party `.js`, `.mjs`, and `.cjs` files, alongside the existing TypeScript and React-hook rules. Explicit readonly Node globals are scoped to tooling under `scripts/` and the ESLint configuration, not application/domain code. Serialized browser callbacks in the Node profiling tools access browser objects through `globalThis`, matching the existing engine profiler. Vendor, archive, and generated-output exclusions remain unchanged. Configuration tests check the actual resolved rules, rejected fixtures, supported globals, and exclusions. ESLint 10.16 types `calculateConfigForFile` as a resolved configuration or `undefined`, with generic language options. Tests assert that maintained files have configurations and rules, validate globals before reading them, and require ignored paths to return `undefined`; no casts or weaker type checks hide a missing configuration. Linting does not add JavaScript type checking or execute optional profiling captures.
 
@@ -670,7 +673,7 @@ file-discovery tests, the production build and the existing release gates cover
 this integration; macOS and Linux checks do not establish native Windows
 execution coverage.
 
-Lighthouse's `puppeteer-core` dependency resolves `ws` to 8.23.2 within its
+Lighthouse's `puppeteer-core` dependency resolves `ws` to 8.23.4 within its
 declared `^8.23.1` range. This includes the bounded automatic-pong queue fix for
 [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr), which
 prevents an unresponsive peer from growing that queue indefinitely. The package
@@ -683,11 +686,21 @@ The workflow separates preparation (`prepare`), isolated validation (`validate` 
 
 The verify job also downloads that run's `production-dist` with digest-mismatch errors enabled; it never rebuilds. `verifyRelease` requires the trusted artifact's parsed manifest, compares the remote source and complete file/hash set against it before requesting assets, then hashes each trusted asset path. A coherently altered remote manifest/build cannot replace this reference merely by claiming the same source SHA. The CLI loads `dist/release.json` by default (or a local `--manifest` path), checks its source against the checkout/CI source, and fails closed when the reference is absent or invalid. Multiple hosts must independently match the same trusted manifest. Tokens remain stdin-only and origin-scoped, and all fetches reject redirects. On the existing private Sites origin only, HTML normalization permits the precisely captured origin-aware provider loader immediately before the closing body, with only its request ID and encoded timestamp varying. The unverified legacy prefix/substring heuristic is removed: legacy-looking scripts, appended code, and unknown loader formats fail rather than being ignored. Tests cover both prior verifier gaps, source/hash/file-set mismatches, missing references, CLI behavior, credential scope, redirects, and recognized versus altered provider loaders. This exception does not authorize private preview publication or an audience change.
 
+Deployment transport errors identify the failing origin and resource, including
+failures while consuming the response body. Timeout messages are distinguished
+from other transport failures. Only origin/path and a fixed description enter the
+diagnostic; underlying messages/causes, authorization headers and URL queries are
+not copied into it. The existing 15-second request/body deadline, redirect refusal,
+credential scope and artifact comparisons remain unchanged, with no automatic
+retry. Controlled header/body failures cover the manifest, canonical entry and
+assets; a disconnected-server CLI regression requires a nonzero exit and no false
+verification-success message.
+
 Preparation and validation use the same pinned browser container as their execution environment, not as an application deployment target. It supplies browser binaries and OS libraries; the lockfile supplies JavaScript dependencies. Their Playwright versions/digests must agree, enforced by [the release-toolchain check](tests/release-toolchain.test.ts). Workflow contract tests check complete matrix coverage, unique diagnostic labels, and artifact handoff. They enumerate the actual WebKit suite and both shards to reject missing or duplicated journeys without launching browsers, and execute the aggregate shell guard across successful, failed, skipped, cancelled, and missing dependency results. These source-level checks do not replace executing the workflow on GitHub.
 
 Playwright dependency updates include both container pins in the same review, including patch releases: a runner patch can also roll its browser executables. Resolve the matching Noble tag through the [Microsoft Container Registry](https://mcr.microsoft.com/v2/playwright/tags/list), hash the returned manifest/index bytes, and compare that hash with its `Docker-Content-Digest` header before pinning the digest. Review upstream browser and runner behavior changes, then run the code/build, browser, and performance gates against the updated environment. A dependency-only bot PR that leaves either image behind is incomplete; the version guard must continue to reject it.
 
-Playwright 1.66 uses Chromium 160 and WebKit 27.2. Its optional conditional/deferred
+Playwright 1.66.1 uses Chromium 161 and WebKit 27.2. Its optional conditional/deferred
 retries, visible-only locators and per-project servers are not enabled here: the
 existing numeric retry budget, locator semantics and one owned production preview
 remain unchanged. Browser upgrades must satisfy the same geometry, pixel, focus

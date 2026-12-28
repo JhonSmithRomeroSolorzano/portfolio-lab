@@ -90,17 +90,25 @@ export async function verifyRelease(
   if (token) headers["OAI-Sites-Authorization"] = `Bearer ${token}`;
   async function read(path: string) {
     // Verify the canonical entry route without following the host's index redirect.
-    const result = await fetch(
-      new URL(path === "index.html" ? "./" : path, base),
-      {
-        headers,
-        redirect: "error",
-        signal: AbortSignal.timeout(15000),
-      },
-    );
+    const url = new URL(path === "index.html" ? "./" : path, base);
+    const transportFailure = (error: unknown): never => {
+      const reason =
+        error instanceof Error && error.name === "TimeoutError"
+          ? "timed out"
+          : "failed";
+      // Do not forward transport messages/causes, credentials, or URL queries.
+      throw new Error(
+        `Deployment request ${reason} for ${url.origin}${url.pathname}.`,
+      );
+    };
+    const result = await fetch(url, {
+      headers,
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
+    }).catch(transportFailure);
     if (!result.ok)
       throw new Error(`Deployment returned HTTP ${result.status} for ${path}.`);
-    return new Uint8Array(await result.arrayBuffer());
+    return new Uint8Array(await result.arrayBuffer().catch(transportFailure));
   }
   const manifest = parseRelease(
     JSON.parse(new TextDecoder().decode(await read("release.json"))),
