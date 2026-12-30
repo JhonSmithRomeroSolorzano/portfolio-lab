@@ -618,6 +618,16 @@ The build-only `src/app/prerender.tsx` entry renders App through React DOM's ser
 
 Production build order is deliberate: strict application/test and isolated-domain type checks → résumé generation → Vite output → prerendered HTML → release manifest → asset budgets. Hashing before prerendering would record the wrong HTML. The manifest fingerprints the built static assets, including both résumé downloads, and records the source commit; deployment verification checks those bytes, not the optional Node service. PDF generation metadata may differ between builds, so verify the exact tested CI artifact's PDF rather than substituting a local rebuild or using the text export as a proxy. A subprocess/HTTP regression exercises the real manifest builder and rejects changed or missing PDF bytes while the source, remote manifest, and text export remain unchanged. Browser and sequential Lighthouse gates run against the finished build, with deployment integrity checked after publication.
 
+Manifest discovery covers every regular file under `dist/`, independent of its
+extension, excluding only the root `release.json` that it writes. Nested JSON,
+binary formats and extensionless downloads cannot silently escape verification.
+Symbolic links and other non-regular entries fail the build instead of following
+external content or omitting it. The builder applies the verifier's existing path,
+hash, required-entry and file-count constraints before writing its result.
+Subprocess fixtures cover complete discovery, byte hashes, stable regeneration and
+rejected links/paths. Sites' known hosting metadata is added only during private
+packaging; it is not an exception for arbitrary build files.
+
 Playwright owns its preview process in local runs and CI; it never silently reuses an existing server. `PLAYWRIGHT_PORT` defaults to 4173 and is validated as a decimal TCP port (1–65535) before interpolation. One normalized value drives the loopback base/readiness URLs and the strict-port preview command. A busy port aborts before journeys and leaves the unrelated server alone. Configuration/subprocess tests exercise default and overridden ports, invalid input, and real occupied-port rejection in local/CI modes without launching browsers. This guards server ownership, not whether local `dist/` was freshly built; the [documented local build step](README.md#run-locally) remains required. Browser validation never rebuilds the shared CI artifact, and workflow tests also reject implicit browser-test lifecycle hooks. Runtime application behavior and browser assertion/retry budgets are unchanged.
 
 Preview ownership includes Vite’s plugin and process resources, not just its HTTP
