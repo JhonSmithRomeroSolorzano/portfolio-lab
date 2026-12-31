@@ -739,6 +739,10 @@ and accessibility assertions rather than obtaining a pass by changing those poli
 
 Connection progress uses schema version 2 under the existing storage key, preserving version 1 boards through migration. Attempt rotations are monotonic across Undo, hint assistance is sticky until reset, and best scores are updated by a pure domain function on connection completion. Migrated attempts have unknown rotation history and cannot create a record. Personal records use the same best-effort cross-tab synchronization as boards.
 
+The saved-progress message and Undo button use the same per-board history.
+Switching puzzles can restore an earlier board's Undo actions during a visit.
+Reloading restores the saved boards and records without restoring Undo history.
+
 Connection puzzle hands focus back to a tile after an accepted Undo or Next
 action commits the board and its accessible labels. A one-shot ref records the
 target for the layout effect. A tab conflict that refuses the action cannot

@@ -232,7 +232,9 @@ export function RoutePuzzle() {
         <p className="route-save" role="status">
           {notice ||
             (status === "saved"
-              ? "Progress saved in this browser. Undo is available for this visit."
+              ? canUndo
+                ? "Progress saved in this browser. Undo is available for this visit."
+                : "Progress saved in this browser."
               : status === "unavailable"
                 ? "Progress is available for this visit only; browser storage is unavailable."
                 : status === "invalid"
