@@ -259,7 +259,16 @@ The portfolio's `useStackFlow` owns the stack map's nine-step request tour, with
 
 Each game has an independent download placeholder and runtime error boundary. An import failure offers a reload; a render/effect failure offers a local remount. Navigation and career content remain usable. Error boundaries do not catch arbitrary event-handler or asynchronous callback errors; expected storage and Web Animation cancellation failures are handled where those operations run.
 
-The deferred loader releases its five landing-input subscriptions together after the first interruption, on a rejected download, or on unmount; a successful uninterrupted landing keeps them until interaction so late-layout alignment can still be relinquished. Its pending-promise guard prevents late content mounting after unmount. Browser-only in-memory fixtures exercise the actual loader/boundary and installed React, without entering `dist`: controlled downloads check listener ownership and late resolution; repeated render/effect failures check cleanup of established listeners, observer targets, intervals, and frames before local remount. These checks verify cleanup returned by successfully established effects, not exception safety inside partially completed setup or arbitrary asynchronous callbacks. Native delayed-download journeys separately verify unchanged focus, scroll, and query strings after navigation away at desktop/mobile widths in both themes. Download failure still offers a page reload; no cache-busting import retry, router, or new loading framework is introduced.
+The deferred loader drops its hash listener and proximity observer once a download
+is requested. While pending, the five input listeners let visitors interrupt a
+landing. After resolution only the focused destination retains them. Input or
+focus moving to another element releases those listeners, the landing resize
+observer and any queued alignment frame together. Refocusing the original
+destination cannot revive the old landing. Losing window focus alone does not
+count as a transfer to another element. Rejection and unmount also release the
+subscriptions. A pending-promise guard prevents late mounting after unmount.
+
+Browser-only in-memory fixtures exercise the actual loader/boundary and installed React, without entering `dist`: controlled downloads check listener ownership and late resolution; repeated render/effect failures check cleanup of established listeners, observer targets, intervals, and frames before local remount. These checks verify cleanup returned by successfully established effects, not exception safety inside partially completed setup or arbitrary asynchronous callbacks. Native delayed-download journeys separately verify unchanged focus, scroll, and query strings after navigation away at desktop/mobile widths in both themes. Download failure still offers a page reload; no cache-busting import retry, router, or new loading framework is introduced.
 
 Motion settings closes on outside pointer input even when that target cannot
 receive focus. Its document listener is released on unmount; pointer dismissal

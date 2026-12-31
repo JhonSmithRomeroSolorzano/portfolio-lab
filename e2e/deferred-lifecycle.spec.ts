@@ -188,3 +188,92 @@ for (const phase of ["render", "effect"] as const) {
     }
   });
 }
+
+test("a requested lab no longer watches for another entry while its download is pending", async ({
+  page,
+}) => {
+  await openProbe(page);
+  const { resources } = await page.evaluate(readLifecycleSnapshot);
+  expect(resources["window:hashchange:false"] ?? 0).toBe(0);
+  expect(resources["IntersectionObserver:targets"] ?? 0).toBe(0);
+  expect(await inputCounts(page)).toEqual([1, 1, 1, 1, 1]);
+});
+
+for (const interruption of ["pointermove", "focus departure"] as const) {
+  test(`${interruption} releases landing geometry even without another resize`, async ({
+    page,
+  }) => {
+    await openProbe(page);
+    await page.evaluate(() =>
+      (window as DeferredProbeWindow).deferredProbe.resolve(),
+    );
+    await expect(page.getByTestId("loaded-lab")).toBeVisible();
+    const observed = async () =>
+      (await page.evaluate(readLifecycleSnapshot)).resources[
+        "ResizeObserver:targets"
+      ] ?? 0;
+    // The lab owns its own resize target in addition to the landing observer.
+    await expect.poll(observed).toBe(2);
+    if (interruption === "focus departure")
+      await page.locator("#outside").focus();
+    else
+      await page.evaluate(() => window.dispatchEvent(new Event("pointermove")));
+    expect(await observed()).toBe(1);
+    expect(await inputCounts(page)).toEqual([0, 0, 0, 0, 0]);
+    await expect(
+      page.locator(
+        interruption === "focus departure" ? "#outside" : "#fixture-lab",
+      ),
+    ).toBeFocused();
+    await page.evaluate(() =>
+      (window as DeferredProbeWindow).deferredProbe.unmount(),
+    );
+    expect(await observed()).toBe(0);
+  });
+}
+
+test("a background download drops landing listeners once mounted", async ({
+  page,
+}) => {
+  await openProbe(page);
+  await page.evaluate(() => {
+    history.replaceState(null, "", "#outside");
+    (window as DeferredProbeWindow).deferredProbe.resolve();
+  });
+  await expect(page.getByTestId("loaded-lab")).toBeVisible();
+  expect(await inputCounts(page)).toEqual([0, 0, 0, 0, 0]);
+});
+
+test("returning focus cannot revive an abandoned landing after a neighboring resize", async ({
+  page,
+}) => {
+  await openProbe(page);
+  await page.evaluate(() => {
+    const before = document.createElement("div");
+    before.style.height = "1200px";
+    document.querySelector("main")!.prepend(before);
+    document.body.style.paddingBottom = "1600px";
+    (window as DeferredProbeWindow).deferredProbe.resolve();
+  });
+  const target = page.locator("#fixture-lab");
+  await expect(page.getByTestId("loaded-lab")).toBeVisible();
+  await expect(target).toBeInViewport();
+  const top = await page.evaluate(async () => {
+    document.getElementById("outside")!.focus({ preventScroll: true });
+    document.getElementById("fixture-lab")!.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+    const main = document.querySelector("main")!;
+    // Wait for actual resize delivery and the alignment frame it can enqueue.
+    await new Promise<void>((done) => {
+      const observer = new ResizeObserver(() => {
+        observer.disconnect();
+        requestAnimationFrame(() => requestAnimationFrame(() => done()));
+      });
+      observer.observe(main);
+      main.style.paddingBottom = "60px";
+    });
+    return scrollY;
+  });
+  expect(top).toBe(0);
+  await expect(target).toBeFocused();
+});

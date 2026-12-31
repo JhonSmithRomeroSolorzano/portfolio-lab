@@ -18,6 +18,13 @@ type Props = {
 };
 
 const NO_ALIASES: readonly string[] = [];
+const landingInputs = [
+  "wheel",
+  "touchstart",
+  "pointerdown",
+  "pointermove",
+  "keydown",
+] as const;
 
 /** Keep career content independent of the optional interactive downloads. */
 export function DeferredExperiment({
@@ -45,6 +52,7 @@ export function DeferredExperiment({
   }, [id]);
 
   useEffect(() => {
+    if (requested) return;
     const enter = () => {
       const hash = window.location.hash;
       if (hash === `#${id}` || entryAliases.includes(hash)) {
@@ -71,74 +79,76 @@ export function DeferredExperiment({
       observer.disconnect();
       window.removeEventListener("hashchange", enter);
     };
-  }, [id, entryAliases, request]);
+  }, [id, entryAliases, request, requested]);
 
   useLayoutEffect(() => {
+    if (!requested || failed || !anchorUninterrupted.current) return;
     const target = document.getElementById(id);
     const ownsLanding = () =>
-      anchorUninterrupted.current &&
-      window.location.hash === `#${id}` &&
-      document.activeElement === target;
-    if (!Experiment || !target || !ownsLanding()) return;
+      window.location.hash === `#${id}` && document.activeElement === target;
+    // A nearby download may become the destination before it resolves.
+    // Once mounted, only the focused destination needs alignment tracking.
+    if (!target || (Experiment && !ownsLanding())) return;
 
     let frame = 0;
-    const align = () => {
-      frame = 0;
-      if (ownsLanding())
-        target.scrollIntoView({ behavior: "instant", block: "start" });
-      else observer?.disconnect();
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(align);
-    };
-    // Neighboring lazy content can move the destination after this component
-    // mounts. Align after layout, while the visitor still owns this landing.
-    const observer =
-      typeof ResizeObserver === "undefined"
-        ? undefined
-        : new ResizeObserver(schedule);
-    observer?.observe(target.closest("main") ?? target);
-    schedule();
-    return () => {
-      cancelAnimationFrame(frame);
+    let observer: ResizeObserver | undefined;
+    let active = true;
+    const release = () => {
+      active = false;
+      if (frame) cancelAnimationFrame(frame);
       observer?.disconnect();
-    };
-  }, [Experiment, id]);
-
-  useEffect(() => {
-    if (!requested) return;
-    // Hover is exploration too: a late neighbor must not pull a control out
-    // from under the pointer while native anchor focus remains on its section.
-    const inputs = [
-      "wheel",
-      "touchstart",
-      "pointerdown",
-      "pointermove",
-      "keydown",
-    ] as const;
-    const stopListening = () => {
-      inputs.forEach((type) => window.removeEventListener(type, interrupt));
+      target.removeEventListener("blur", leave);
+      landingInputs.forEach((type) =>
+        window.removeEventListener(type, interrupt),
+      );
     };
     const interrupt = () => {
       anchorUninterrupted.current = false;
-      stopListening();
+      release();
     };
-    inputs.forEach((type) =>
+    const leave = (event: FocusEvent) => {
+      // A tab losing window focus alone is not a new destination.
+      if (event.relatedTarget) interrupt();
+    };
+    target.addEventListener("blur", leave);
+    // Hover is exploration too, even while the anchor retains focus.
+    landingInputs.forEach((type) =>
       window.addEventListener(type, interrupt, { passive: true }),
     );
+    if (!Experiment) return release;
+
+    const align = () => {
+      frame = 0;
+      if (!active) return;
+      if (ownsLanding())
+        target.scrollIntoView({ behavior: "instant", block: "start" });
+      else interrupt();
+    };
+    const schedule = () => {
+      if (active && !frame) frame = requestAnimationFrame(align);
+    };
+    // A neighboring download can move the destination after this one mounts.
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(schedule);
+      observer.observe(target.closest("main") ?? target);
+    }
+    schedule();
+    return release;
+  }, [requested, failed, Experiment, id]);
+
+  useEffect(() => {
+    if (!requested) return;
     let current = true;
     load().then(
       (component) => {
         if (current) setExperiment(() => component);
       },
       () => {
-        stopListening();
         if (current) setFailed(true);
       },
     );
     return () => {
       current = false;
-      stopListening();
     };
   }, [requested, load]);
 
