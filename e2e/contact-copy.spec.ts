@@ -139,3 +139,43 @@ test("native contact links remain available without JavaScript", async ({
   ).toBeDisabled();
   await context.close();
 });
+
+for (const [width, colorScheme] of [
+  [390, "dark"],
+  [1280, "light"],
+] as const) {
+  test(`a motion change cannot repeat a previous contact-copy focus handoff at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme, reducedMotion: "no-preference" });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", { value: undefined });
+    });
+    await page.goto("/?source=keyboard#contact");
+    const copy = page.getByRole("button", { name: "Copy contact details" });
+    const manual = page.getByRole("textbox", {
+      name: "Contact details to copy",
+    });
+    await expect(copy).toBeEnabled();
+    await copy.press("Enter");
+    await expect(manual).toBeFocused();
+    await copy.focus();
+    await expect(copy).toBeFocused();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator("#motion-preference-status")).toHaveText(
+      "Reduced motion is on.",
+    );
+    await expect(copy).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(manual).toBeFocused();
+    expect(
+      await manual.evaluate(
+        (field: HTMLTextAreaElement) =>
+          field.selectionStart === 0 &&
+          field.selectionEnd === field.value.length,
+      ),
+    ).toBe(true);
+    await expect(page).toHaveURL(/\?source=keyboard#contact$/);
+  });
+}

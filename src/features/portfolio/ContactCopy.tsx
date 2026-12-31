@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useClientReady } from "../../shared/hooks/useClientReady";
 import { verifiedContactDetails } from "./data/profile";
 
@@ -10,18 +10,32 @@ const contactText = verifiedContactDetails
 export function ContactCopy() {
   const ready = useClientReady();
   const button = useRef<HTMLButtonElement>(null);
-  const [status, setStatus] = useState<
-    "idle" | "copying" | "copied" | "manual"
-  >("idle");
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [attempt, setAttempt] = useState<{
+    status: "idle" | "copying" | "copied" | "manual";
+  }>({ status: "idle" });
+  const { status } = attempt;
+
+  // A missing clipboard can fail synchronously, even on consecutive attempts.
+  // Select once per denial, never on an unrelated parent render.
+  useLayoutEffect(() => {
+    if (
+      attempt.status === "manual" &&
+      document.activeElement === button.current
+    ) {
+      field.current?.focus();
+      field.current?.select();
+    }
+  }, [attempt]);
 
   async function copy() {
     if (status === "copying") return;
-    setStatus("copying");
+    setAttempt({ status: "copying" });
     try {
       await navigator.clipboard.writeText(contactText);
-      setStatus("copied");
+      setAttempt({ status: "copied" });
     } catch {
-      setStatus("manual");
+      setAttempt({ status: "manual" });
     }
   }
 
@@ -51,13 +65,7 @@ export function ContactCopy() {
           rows={2}
           value={contactText}
           spellCheck={false}
-          ref={(field) => {
-            // A delayed denial must not pull focus away from another task.
-            if (field && document.activeElement === button.current) {
-              field.focus();
-              field.select();
-            }
-          }}
+          ref={field}
         />
       )}
     </div>

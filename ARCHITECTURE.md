@@ -319,7 +319,10 @@ pending. They expose `aria-disabled` and refuse repeat activation in the click
 handler instead of natively disabling a focused button, which sends focus to the
 document body before an asynchronous permission result. Contact still uses native
 `disabled` before hydration. Success retains focus; denial selects the manual-copy
-field only if its button still owns focus. Moving to another task or replacing the
+field only if its button still owns focus. Contact ties selection to each failed
+copy attempt, including consecutive synchronous failures when the API is absent.
+A device motion change can rerender the page without repeating that selection.
+Moving to another task or replacing the
 recipe keeps the existing focus-protection policy. Browser regressions hold the
 clipboard promise open, check repeated activation, and verify success/denial at
 mobile and desktop widths; no polling, clipboard timeout, or new shared state is
