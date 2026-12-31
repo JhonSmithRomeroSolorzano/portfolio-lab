@@ -196,6 +196,47 @@ test("private verification authenticates assets and tolerates only the provider 
   );
 });
 
+test("private verification preserves the exact HTML bytes around the loader", async (t) => {
+  const page = entryHtml.replace("portfolio", "Résumé · Bogotá");
+  const withLoader = (html: string) =>
+    html.replace("</body>", originAwareChallenge + "</body>");
+  const marked = "\uFEFF" + page;
+  const [before, after] = withLoader(page).split("Bogotá");
+  const cases = [
+    { name: "added UTF-8 mark", expected: page, actual: Buffer.from(marked) },
+    {
+      name: "trusted UTF-8 mark",
+      expected: marked,
+      actual: Buffer.from(withLoader(marked)),
+      matches: true,
+    },
+    {
+      name: "invalid byte in place of a literal replacement character",
+      expected: page.replace("Bogotá", "\uFFFD"),
+      actual: Buffer.concat([
+        Buffer.from(before),
+        Buffer.from([0xff]),
+        Buffer.from(after),
+      ]),
+    },
+  ];
+  for (const { name, expected, actual, matches } of cases) {
+    await t.test(name, async (t) => {
+      const manifest = {
+        ...good,
+        files: { ...good.files, "index.html": digest(expected) },
+      };
+      t.mock.method(globalThis, "fetch", async (input: URL) => {
+        if (input.pathname === "/release.json") return Response.json(manifest);
+        return new Response(input.pathname === "/" ? actual : "code");
+      });
+      const result = verifyRelease(new URL(privatePreview), manifest);
+      if (matches) assert.deepEqual(await result, manifest);
+      else await assert.rejects(result, /does not match release: index.html/);
+    });
+  }
+});
+
 test("private verification recognizes the origin-aware provider loader without ignoring page edits", async (t) => {
   // Captured from Sites; request-specific values are replaced with fixture values.
   const challenge = originAwareChallenge;

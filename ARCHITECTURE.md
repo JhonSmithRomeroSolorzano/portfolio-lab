@@ -699,6 +699,12 @@ The workflow separates preparation (`prepare`), isolated validation (`validate` 
 
 The verify job also downloads that run's `production-dist` with digest-mismatch errors enabled; it never rebuilds. `verifyRelease` requires the trusted artifact's parsed manifest, compares the remote source and complete file/hash set against it before requesting assets, then hashes each trusted asset path. A coherently altered remote manifest/build cannot replace this reference merely by claiming the same source SHA. The CLI loads `dist/release.json` by default (or a local `--manifest` path), checks its source against the checkout/CI source, and fails closed when the reference is absent or invalid. Multiple hosts must independently match the same trusted manifest. Tokens remain stdin-only and origin-scoped, and all fetches reject redirects. On the existing private Sites origin only, HTML normalization permits the precisely captured origin-aware provider loader immediately before the closing body, with only its request ID and encoded timestamp varying. The unverified legacy prefix/substring heuristic is removed: legacy-looking scripts, appended code, and unknown loader formats fail rather than being ignored. Tests cover both prior verifier gaps, source/hash/file-set mismatches, missing references, CLI behavior, credential scope, redirects, and recognized versus altered provider loaders. This exception does not authorize private preview publication or an audience change.
 
+Private entry verification matches the ASCII loader through a reversible
+one-byte mapping. All bytes outside that script contribute to the hash, including
+any UTF-8 byte order mark. A lossy text decoder could discard the mark or turn
+corrupted bytes into the same replacement character as valid page content.
+Public HTML and all other assets are hashed directly.
+
 Deployment transport errors identify the failing origin and resource, including
 failures while consuming the response body. Timeout messages are distinguished
 from other transport failures. Only origin/path and a fixed description enter the
