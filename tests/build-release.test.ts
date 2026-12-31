@@ -49,6 +49,7 @@ test("the manifest covers every regular build file and excludes only itself", as
     "assets/app.js": Buffer.from("console.log('portfolio')"),
     "assets/image.PNG": Buffer.from([137, 80, 78, 71, 0, 255]),
     "assets/image.avif": Buffer.from([0, 0, 0, 32, 102, 116, 121, 112]),
+    "assets/v1.2/app.min.js": Buffer.from("export default 1"),
     "assets/worker.wasm": Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]),
     "data/release.json": Buffer.from('{"label":"nested asset"}'),
     "downloads/LICENSE": Buffer.from("Original artwork license fixture"),
@@ -72,13 +73,8 @@ test("the manifest covers every regular build file and excludes only itself", as
   assert.equal(await readFile(manifestPath, "utf8"), first);
 });
 
-test("the manifest builder refuses symbolic links and unrepresentable paths", async (t) => {
-  for (const kind of [
-    "file link",
-    "directory link",
-    "invalid path",
-    "prototype path",
-  ] as const) {
+test("the manifest builder refuses symbolic links", async (t) => {
+  for (const kind of ["file link", "directory link"]) {
     await t.test(kind, async () => {
       const directory = await mkdtemp(
         join(tmpdir(), "portfolio-manifest-invalid-"),
@@ -91,22 +87,43 @@ test("the manifest builder refuses symbolic links and unrepresentable paths", as
       if (kind === "file link") {
         await writeFile(join(directory, "external.js"), "external bytes");
         await symlink("../external.js", join(dist, "linked.js"));
-      } else if (kind === "directory link") {
+      } else {
         await mkdir(join(directory, "external"));
         await writeFile(
           join(directory, "external", "file.js"),
           "external bytes",
         );
         await symlink("../external", join(dist, "linked"), "dir");
-      } else if (kind === "prototype path")
-        await writeFile(join(dist, "__proto__"), "invalid asset name");
-      else await writeFile(join(dist, "image with spaces.png"), "image bytes");
+      }
       await assert.rejects(
         buildManifest(directory),
-        kind === "invalid path" || kind === "prototype path"
-          ? /Invalid release asset/
-          : /Non-regular release asset/,
+        /Non-regular release asset/,
       );
+      await assert.rejects(readFile(join(dist, "release.json")), {
+        code: "ENOENT",
+      });
+    });
+  }
+});
+
+test("builds refuse invalid paths and hidden assets excluded from uploads", async (t) => {
+  for (const path of [
+    "__proto__",
+    "image with spaces.png",
+    "images/.draft.png",
+    "images/.draft/photo.png",
+  ]) {
+    await t.test(path, async () => {
+      const directory = await mkdtemp(
+        join(tmpdir(), "portfolio-invalid-path-"),
+      );
+      t.after(() => rm(directory, { recursive: true, force: true }));
+      const dist = join(directory, "dist");
+      await mkdir(dirname(join(dist, path)), { recursive: true });
+      await writeFile(join(dist, "index.html"), "<html></html>");
+      await writeFile(join(dist, "app.js"), "export default 1");
+      await writeFile(join(dist, path), "unpublished");
+      await assert.rejects(buildManifest(directory), /Invalid release asset/);
       await assert.rejects(readFile(join(dist, "release.json")), {
         code: "ENOENT",
       });

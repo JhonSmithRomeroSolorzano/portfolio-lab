@@ -624,6 +624,9 @@ binary formats and extensionless downloads cannot silently escape verification.
 Symbolic links and other non-regular entries fail the build instead of following
 external content or omitting it. The builder applies the verifier's existing path,
 hash, required-entry and file-count constraints before writing its result.
+Both artifact uploads exclude hidden files and directories by default, so the
+manifest rejects a dot at the start of any path component. This catches missing
+uploads before publication while allowing names such as `v1.2/app.min.js`.
 Subprocess fixtures cover complete discovery, byte hashes, stable regeneration and
 rejected links/paths. Sites' known hosting metadata is added only during private
 packaging; it is not an exception for arbitrary build files.

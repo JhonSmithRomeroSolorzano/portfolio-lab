@@ -64,7 +64,8 @@ export function parseRelease(value: unknown): Release {
   for (const [name, hash] of files) {
     if (
       !/^[a-zA-Z0-9][a-zA-Z0-9_./-]*$/.test(name) ||
-      name.split("/").some((part) => !part || part === "." || part === "..") ||
+      // Both artifact uploads exclude dot-prefixed files and directories.
+      name.split("/").some((part) => !part || part.startsWith(".")) ||
       typeof hash !== "string" ||
       !/^[a-f0-9]{64}$/.test(hash)
     )
