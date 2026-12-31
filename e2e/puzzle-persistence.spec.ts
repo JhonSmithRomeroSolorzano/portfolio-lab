@@ -204,3 +204,33 @@ test("delayed conflicting saves replace unsaved local work before accepting a re
   await expect(other.locator(".route-score")).toContainText("2 turns");
   await other.close();
 });
+
+test("saved progress only advertises Undo for a board with visit history", async ({
+  page,
+}) => {
+  await page.goto("/#connection-game");
+  const saved = page.locator(".route-save");
+  const undo = page.getByRole("button", { name: "Undo turn" });
+  const choose = page.getByLabel("Choose a puzzle");
+  const tile = page.getByRole("button", { name: /Row 1, column 1:/ });
+  const expectHistory = async (available: boolean) => {
+    await expect(undo).toBeEnabled({ enabled: available });
+    await expect(saved).toContainText("Progress saved in this browser.");
+    if (available) await expect(saved).toContainText("Undo is available");
+    else await expect(saved).not.toContainText("Undo is available");
+  };
+
+  await tile.press("Space");
+  await expectHistory(true);
+  await choose.selectOption("1");
+  await expectHistory(false);
+  await choose.selectOption("0");
+  await expectHistory(true);
+  await undo.press("Enter");
+  await expectHistory(false);
+  await tile.press("Space");
+  await expectHistory(true);
+  await page.reload();
+  await expect(page.locator(".route-score")).toContainText("1 turn");
+  await expectHistory(false);
+});

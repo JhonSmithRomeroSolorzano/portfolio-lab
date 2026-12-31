@@ -75,9 +75,7 @@ export function useRouteProgress() {
     notice,
     hint,
     canUndo: history[progress.level].length > 0,
-    select: (level: number) => {
-      act({ type: "select", level });
-    },
+    select: (level: number) => act({ type: "select", level }),
     reset: () => {
       act({ type: "reset" });
     },

@@ -259,7 +259,16 @@ The portfolio's `useStackFlow` owns the stack map's nine-step request tour, with
 
 Each game has an independent download placeholder and runtime error boundary. An import failure offers a reload; a render/effect failure offers a local remount. Navigation and career content remain usable. Error boundaries do not catch arbitrary event-handler or asynchronous callback errors; expected storage and Web Animation cancellation failures are handled where those operations run.
 
-The deferred loader releases its five landing-input subscriptions together after the first interruption, on a rejected download, or on unmount; a successful uninterrupted landing keeps them until interaction so late-layout alignment can still be relinquished. Its pending-promise guard prevents late content mounting after unmount. Browser-only in-memory fixtures exercise the actual loader/boundary and installed React, without entering `dist`: controlled downloads check listener ownership and late resolution; repeated render/effect failures check cleanup of established listeners, observer targets, intervals, and frames before local remount. These checks verify cleanup returned by successfully established effects, not exception safety inside partially completed setup or arbitrary asynchronous callbacks. Native delayed-download journeys separately verify unchanged focus, scroll, and query strings after navigation away at desktop/mobile widths in both themes. Download failure still offers a page reload; no cache-busting import retry, router, or new loading framework is introduced.
+The deferred loader drops its hash listener and proximity observer once a download
+is requested. While pending, the five input listeners let visitors interrupt a
+landing. After resolution only the focused destination retains them. Input or
+focus moving to another element releases those listeners, the landing resize
+observer and any queued alignment frame together. Refocusing the original
+destination cannot revive the old landing. Losing window focus alone does not
+count as a transfer to another element. Rejection and unmount also release the
+subscriptions. A pending-promise guard prevents late mounting after unmount.
+
+Browser-only in-memory fixtures exercise the actual loader/boundary and installed React, without entering `dist`: controlled downloads check listener ownership and late resolution; repeated render/effect failures check cleanup of established listeners, observer targets, intervals, and frames before local remount. These checks verify cleanup returned by successfully established effects, not exception safety inside partially completed setup or arbitrary asynchronous callbacks. Native delayed-download journeys separately verify unchanged focus, scroll, and query strings after navigation away at desktop/mobile widths in both themes. Download failure still offers a page reload; no cache-busting import retry, router, or new loading framework is introduced.
 
 Motion settings closes on outside pointer input even when that target cannot
 receive focus. Its document listener is released on unmount; pointer dismissal
@@ -319,7 +328,10 @@ pending. They expose `aria-disabled` and refuse repeat activation in the click
 handler instead of natively disabling a focused button, which sends focus to the
 document body before an asynchronous permission result. Contact still uses native
 `disabled` before hydration. Success retains focus; denial selects the manual-copy
-field only if its button still owns focus. Moving to another task or replacing the
+field only if its button still owns focus. Contact ties selection to each failed
+copy attempt, including consecutive synchronous failures when the API is absent.
+A device motion change can rerender the page without repeating that selection.
+Moving to another task or replacing the
 recipe keeps the existing focus-protection policy. Browser regressions hold the
 clipboard promise open, check repeated activation, and verify success/denial at
 mobile and desktop widths; no polling, clipboard timeout, or new shared state is
@@ -726,6 +738,15 @@ remain unchanged. Browser upgrades must satisfy the same geometry, pixel, focus
 and accessibility assertions rather than obtaining a pass by changing those policies.
 
 Connection progress uses schema version 2 under the existing storage key, preserving version 1 boards through migration. Attempt rotations are monotonic across Undo, hint assistance is sticky until reset, and best scores are updated by a pure domain function on connection completion. Migrated attempts have unknown rotation history and cannot create a record. Personal records use the same best-effort cross-tab synchronization as boards.
+
+The saved-progress message and Undo button use the same per-board history.
+Switching puzzles can restore an earlier board's Undo actions during a visit.
+Reloading restores the saved boards and records without restoring Undo history.
+
+Connection puzzle hands focus back to a tile after an accepted Undo or Next
+action commits the board and its accessible labels. A one-shot ref records the
+target for the layout effect. A tab conflict that refuses the action cannot
+request that handoff. Ordinary selection and external updates leave focus alone.
 
 Signal Sculpture's pure domain geometry supplies stable particle identities and deterministic morphing. Its feature-local canvas renderer owns projection and an imperative animation clock; React owns controls and announcements, not per-frame state. Drawing resolution is capped at 2× device pixel ratio and the point count is chosen at mount (720 for small screens, 1,800 otherwise). Resize and theme changes redraw paused artwork. A static SVG replaces unavailable canvas. The shared `useViewportPlayback` hook starts its clock in view and suspends it offscreen or in hidden tabs without clearing playback intent. Manual Pause and Reset clear that intent; reduced motion also settles the current form without pointer influence. The pure view projection applies bounded yaw/pitch after object rotation, with a small depth-independent pan to keep pointer feedback perceptible at different angles. Time-based exponential easing runs inside the existing frame loop. Pointer exit targets the neutral view; pause freezes the current drawing and clears the target for a smooth return on resume. Reset and reduced motion clear both view and target. No graphics library or build configuration change is needed.
 
