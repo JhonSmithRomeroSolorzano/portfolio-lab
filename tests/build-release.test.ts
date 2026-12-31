@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -15,6 +22,97 @@ const repository = fileURLToPath(new URL("../", import.meta.url));
 const script = fileURLToPath(
   new URL("../scripts/build-release.ts", import.meta.url),
 );
+
+async function buildManifest(directory: string) {
+  const gitDirectory = (
+    await execute("git", ["rev-parse", "--absolute-git-dir"], {
+      cwd: repository,
+      encoding: "utf8",
+    })
+  ).stdout.trim();
+  return execute(
+    process.execPath,
+    ["--import", import.meta.resolve("tsx"), script],
+    {
+      cwd: directory,
+      env: { ...process.env, GIT_DIR: gitDirectory, GIT_WORK_TREE: repository },
+      timeout: 10_000,
+    },
+  );
+}
+
+test("the manifest covers every regular build file and excludes only itself", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "portfolio-manifest-files-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const assets = {
+    "index.html": Buffer.from("<html><body>portfolio</body></html>"),
+    "assets/app.js": Buffer.from("console.log('portfolio')"),
+    "assets/image.PNG": Buffer.from([137, 80, 78, 71, 0, 255]),
+    "assets/image.avif": Buffer.from([0, 0, 0, 32, 102, 116, 121, 112]),
+    "assets/worker.wasm": Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]),
+    "data/release.json": Buffer.from('{"label":"nested asset"}'),
+    "downloads/LICENSE": Buffer.from("Original artwork license fixture"),
+  };
+  for (const [path, bytes] of Object.entries(assets)) {
+    await mkdir(dirname(join(directory, "dist", path)), { recursive: true });
+    await writeFile(join(directory, "dist", path), bytes);
+  }
+  await writeFile(join(directory, "dist/release.json"), "stale manifest");
+  await buildManifest(directory);
+  const manifestPath = join(directory, "dist/release.json");
+  const first = await readFile(manifestPath, "utf8");
+  const release = parseRelease(JSON.parse(first));
+  assert.deepEqual(
+    release.files,
+    Object.fromEntries(
+      Object.entries(assets).map(([path, bytes]) => [path, digest(bytes)]),
+    ),
+  );
+  await buildManifest(directory);
+  assert.equal(await readFile(manifestPath, "utf8"), first);
+});
+
+test("the manifest builder refuses symbolic links and unrepresentable paths", async (t) => {
+  for (const kind of [
+    "file link",
+    "directory link",
+    "invalid path",
+    "prototype path",
+  ] as const) {
+    await t.test(kind, async () => {
+      const directory = await mkdtemp(
+        join(tmpdir(), "portfolio-manifest-invalid-"),
+      );
+      t.after(() => rm(directory, { recursive: true, force: true }));
+      const dist = join(directory, "dist");
+      await mkdir(dist);
+      await writeFile(join(dist, "index.html"), "<html></html>");
+      await writeFile(join(dist, "app.js"), "export default 1");
+      if (kind === "file link") {
+        await writeFile(join(directory, "external.js"), "external bytes");
+        await symlink("../external.js", join(dist, "linked.js"));
+      } else if (kind === "directory link") {
+        await mkdir(join(directory, "external"));
+        await writeFile(
+          join(directory, "external", "file.js"),
+          "external bytes",
+        );
+        await symlink("../external", join(dist, "linked"), "dir");
+      } else if (kind === "prototype path")
+        await writeFile(join(dist, "__proto__"), "invalid asset name");
+      else await writeFile(join(dist, "image with spaces.png"), "image bytes");
+      await assert.rejects(
+        buildManifest(directory),
+        kind === "invalid path" || kind === "prototype path"
+          ? /Invalid release asset/
+          : /Non-regular release asset/,
+      );
+      await assert.rejects(readFile(join(dist, "release.json")), {
+        code: "ENOENT",
+      });
+    });
+  }
+});
 
 test("the built manifest verifies résumé PDF bytes independently of the text download", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "portfolio-manifest-"));
