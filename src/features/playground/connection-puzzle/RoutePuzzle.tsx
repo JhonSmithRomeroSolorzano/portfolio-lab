@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   EAST,
   NORTH,
@@ -31,6 +31,14 @@ export function RoutePuzzle() {
   const { tiles, moves } = progress.boards[level];
   const [focused, setFocused] = useState(0);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const pendingTile = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    // Focus must expose the updated tile label and selected puzzle.
+    const index = pendingTile.current;
+    if (index === null) return;
+    pendingTile.current = null;
+    buttons.current[index]?.focus();
+  }, [progress]);
   const route = traceRoute(tiles);
   return (
     <div className="route-game">
@@ -66,7 +74,7 @@ export function RoutePuzzle() {
         <div className="play-actions">
           <button
             onClick={() => {
-              if (undo()) buttons.current[focused]?.focus();
+              if (undo()) pendingTile.current = focused;
             }}
             disabled={!canUndo}
           >
@@ -212,8 +220,7 @@ export function RoutePuzzle() {
           <button
             className="route-next"
             onClick={() => {
-              select((level + 1) % PUZZLES.length);
-              buttons.current[0]?.focus();
+              if (select((level + 1) % PUZZLES.length)) pendingTile.current = 0;
             }}
           >
             {level === PUZZLES.length - 1
