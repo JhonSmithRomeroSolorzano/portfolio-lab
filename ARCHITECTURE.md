@@ -624,6 +624,9 @@ binary formats and extensionless downloads cannot silently escape verification.
 Symbolic links and other non-regular entries fail the build instead of following
 external content or omitting it. The builder applies the verifier's existing path,
 hash, required-entry and file-count constraints before writing its result.
+Both artifact uploads exclude hidden files and directories by default, so the
+manifest rejects a dot at the start of any path component. This catches missing
+uploads before publication while allowing names such as `v1.2/app.min.js`.
 Subprocess fixtures cover complete discovery, byte hashes, stable regeneration and
 rejected links/paths. Sites' known hosting metadata is added only during private
 packaging; it is not an exception for arbitrary build files.
@@ -695,6 +698,12 @@ runtime-baseline change is required.
 The workflow separates preparation (`prepare`), isolated validation (`validate` matrix), the required aggregate check (`build`), artifact publication (`deploy`), and post-publication integrity (`verify`). Preparation audits dependencies and runs the code/build gates once, then uploads immutable `production-dist`. Chromium, two WebKit shards, and performance each download that artifact on separate runners; no consumer rebuilds it. The WebKit split addresses the longer observed validation job without increasing per-runner workers or changing assertions, timeouts, retries, or test selection. Playwright partitions the existing fully parallel suite with `--shard=1/2` and `2/2`; Chromium uses `1/1`. Each shard has a unique job/diagnostic label, and both are required by the existing matrix aggregate. This adds one runner/setup cost per workflow; elapsed improvement depends on runner availability and the journey mix. Download digest mismatches fail validation. The performance runner takes its three samples sequentially without browser-test contention. Matrix fail-fast is disabled to preserve sibling diagnostics. The aggregate check uses `always()` and explicitly rejects every dependency result except success, including skipped/cancelled jobs, before packaging the same artifact for Pages on main. Only publication receives Pages/OIDC write permissions; it runs no dependency installation or repository scripts. Main-run concurrency includes verification, preventing a newer workflow deployment from replacing the page while the previous source is being checked. Verification failure marks the workflow failed but does not automatically roll back the already-published site. Operational gates, diagnostics, and GitHub protection settings are documented in [README](README.md#deployment).
 
 The verify job also downloads that run's `production-dist` with digest-mismatch errors enabled; it never rebuilds. `verifyRelease` requires the trusted artifact's parsed manifest, compares the remote source and complete file/hash set against it before requesting assets, then hashes each trusted asset path. A coherently altered remote manifest/build cannot replace this reference merely by claiming the same source SHA. The CLI loads `dist/release.json` by default (or a local `--manifest` path), checks its source against the checkout/CI source, and fails closed when the reference is absent or invalid. Multiple hosts must independently match the same trusted manifest. Tokens remain stdin-only and origin-scoped, and all fetches reject redirects. On the existing private Sites origin only, HTML normalization permits the precisely captured origin-aware provider loader immediately before the closing body, with only its request ID and encoded timestamp varying. The unverified legacy prefix/substring heuristic is removed: legacy-looking scripts, appended code, and unknown loader formats fail rather than being ignored. Tests cover both prior verifier gaps, source/hash/file-set mismatches, missing references, CLI behavior, credential scope, redirects, and recognized versus altered provider loaders. This exception does not authorize private preview publication or an audience change.
+
+Private entry verification matches the ASCII loader through a reversible
+one-byte mapping. All bytes outside that script contribute to the hash, including
+any UTF-8 byte order mark. A lossy text decoder could discard the mark or turn
+corrupted bytes into the same replacement character as valid page content.
+Public HTML and all other assets are hashed directly.
 
 Deployment transport errors identify the failing origin and resource, including
 failures while consuming the response body. Timeout messages are distinguished

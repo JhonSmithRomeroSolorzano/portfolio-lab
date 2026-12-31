@@ -33,14 +33,17 @@ function isOriginAwareChallenge(code: string): boolean {
 }
 
 /** Sites adds this Cloudflare challenge immediately before the closing body. */
-function withoutSitesChallenge(data: Uint8Array): string {
-  return new TextDecoder()
-    .decode(data)
+function withoutSitesChallenge(data: Uint8Array): Uint8Array {
+  // Map each byte to one code unit while matching the ASCII loader. Decoding
+  // UTF-8 here would strip a leading BOM and replace malformed sequences.
+  const html = Buffer.from(data)
+    .toString("latin1")
     .replace(
-      /<script>((?:(?!<\/script>)[\s\S])*)<\/script>(?=\s*<\/body>)/,
+      /<script>((?:(?!<\/script>)[\s\S])*)<\/script>(?=[ \t\n\f\r]*<\/body>)/,
       (script: string, code: string) =>
         isOriginAwareChallenge(code) ? "" : script,
     );
+  return Buffer.from(html, "latin1");
 }
 export function parseRelease(value: unknown): Release {
   const data = value as Release;
@@ -64,7 +67,8 @@ export function parseRelease(value: unknown): Release {
   for (const [name, hash] of files) {
     if (
       !/^[a-zA-Z0-9][a-zA-Z0-9_./-]*$/.test(name) ||
-      name.split("/").some((part) => !part || part === "." || part === "..") ||
+      // Both artifact uploads exclude dot-prefixed files and directories.
+      name.split("/").some((part) => !part || part.startsWith(".")) ||
       typeof hash !== "string" ||
       !/^[a-f0-9]{64}$/.test(hash)
     )
