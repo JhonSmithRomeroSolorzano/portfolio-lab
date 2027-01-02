@@ -9,6 +9,7 @@ import {
   traceRoute,
 } from "../../../domain/playground/route-puzzle";
 
+import { canTurn } from "./route-transitions";
 import { useRouteProgress } from "./useRouteProgress";
 
 const rotationsLabel = (count: number) =>
@@ -49,7 +50,9 @@ export function RoutePuzzle() {
     giveHint,
   } = useRouteProgress(beforeSync);
   const level = progress.level;
-  const { tiles, moves } = progress.boards[level];
+  const board = progress.boards[level];
+  const { tiles, moves } = board;
+  const atLimit = !canTurn(board);
   const [focused, setFocused] = useState(0);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const pendingTile = useRef<number | null>(null);
@@ -191,6 +194,7 @@ export function RoutePuzzle() {
               }}
               tabIndex={focused === i ? 0 : -1}
               onFocus={() => setFocused(i)}
+              aria-disabled={atLimit || undefined}
               onClick={() => turn(i)}
               onKeyDown={(e) => {
                 if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -246,6 +250,8 @@ export function RoutePuzzle() {
           {route.won
             ? `Connection made in ${moves} ${moves === 1 ? "turn" : "turns"}. IN and OUT are connected.`
             : `${route.cells.length} of 16 tiles carry the signal. Find a path to OUT.`}
+          {atLimit &&
+            " Turn limit reached. Choose Start again to reset this board."}
         </p>
         {route.won && (
           <button

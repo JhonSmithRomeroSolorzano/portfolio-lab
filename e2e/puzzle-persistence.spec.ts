@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { solvedBoard, rotateTile } from "../src/domain/playground/route-puzzle";
 import {
   freshProgress,
   ROUTE_PROGRESS_KEY,
@@ -233,4 +234,56 @@ test("saved progress only advertises Undo for a board with visit history", async
   await page.reload();
   await expect(page.locator(".route-score")).toContainText("1 turn");
   await expectHistory(false);
+});
+
+test("a rotation at the safe integer limit cannot erase other boards or break completion", async ({
+  page,
+}) => {
+  const progress = freshProgress();
+  const tiles = [...solvedBoard(0)];
+  tiles[0] = rotateTile(rotateTile(rotateTile(tiles[0])));
+  const initial = JSON.stringify({
+    ...progress,
+    boards: [
+      {
+        ...progress.boards[0],
+        tiles,
+        moves: 12,
+        rotations: Number.MAX_SAFE_INTEGER,
+      },
+      ...progress.boards.slice(1),
+    ],
+    records: [
+      progress.records[0],
+      { unassisted: 12, assisted: null },
+      progress.records[2],
+    ],
+  });
+  await page.goto("/");
+  await page.evaluate(
+    ({ key, initial }) => localStorage.setItem(key, initial),
+    { key: ROUTE_PROGRESS_KEY, initial },
+  );
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/?via=save#connection-game");
+  const first = page.locator(".route-tile").first();
+  await first.press("Space");
+  expect(errors).toEqual([]);
+  await expect(first).toBeFocused();
+  await expect(first).toBeDisabled();
+  await expect(page.locator(".route-feedback")).toContainText("Start again");
+  const stored = () =>
+    page.evaluate((key) => localStorage.getItem(key), ROUTE_PROGRESS_KEY);
+  expect(await stored()).toBe(initial);
+  await page
+    .getByRole("button", { name: "Start again", exact: true })
+    .press("Enter");
+  await expect(first).toBeEnabled();
+  await first.press("Space");
+  await expect(page.locator(".route-score")).toContainText("1 turn");
+  await page.reload();
+  await expect(page.locator(".route-score")).toContainText("1 turn");
+  expect(JSON.parse((await stored())!).records[1].unassisted).toBe(12);
+  expect(errors).toEqual([]);
 });

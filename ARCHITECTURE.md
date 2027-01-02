@@ -758,6 +758,11 @@ Connection progress uses schema version 2 under the existing storage key, preser
 The saved-progress message and Undo button use the same per-board history.
 Switching puzzles can restore an earlier board's Undo actions during a visit.
 Reloading restores the saved boards and records without restoring Undo history.
+The parser accepts safe integer counts up to the JavaScript limit. At that
+boundary the transition refuses a turn before it could invalidate the entire
+save or pass an unsafe count to record scoring. The board keeps its keyboard
+navigation, marks rotation unavailable and offers the existing Start again
+action. Reset preserves records and other boards.
 
 Connection puzzle hands focus back to a tile after an accepted Undo or Next
 action commits the board and its accessible labels. A one-shot ref records the

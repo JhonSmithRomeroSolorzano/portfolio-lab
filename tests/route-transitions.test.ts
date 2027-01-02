@@ -443,3 +443,46 @@ test("seeded action and save sequences preserve serializable progress and undo i
     }
   }
 });
+
+test("turns stop before a valid save would overflow either counter", () => {
+  const limit = Number.MAX_SAFE_INTEGER;
+  for (const [moves, rotations] of [
+    [0, limit - 1],
+    [limit - 1, null],
+    [limit - 1, limit - 1],
+  ] as const) {
+    const progress = freshProgress();
+    const board = { ...progress.boards[0], moves, rotations };
+    const saved = parseProgress(
+      JSON.stringify({
+        ...progress,
+        boards: [board, ...progress.boards.slice(1)],
+      }),
+    );
+    assert.ok(saved);
+    const visit = act(createRouteVisit({ status: "saved", progress: saved }), {
+      type: "turn",
+      index: 0,
+    });
+    assert.deepEqual(
+      parseProgress(JSON.stringify(visit.saved.progress)),
+      visit.saved.progress,
+    );
+    assert.equal(
+      routeTransition(freeze(visit), { type: "turn", index: 1 }),
+      null,
+    );
+    const undo = act(visit, { type: "undo" });
+    assert.equal(undo.saved.progress.boards[0].moves, moves);
+    assert.equal(
+      undo.saved.progress.boards[0].rotations,
+      rotations === null ? null : limit,
+    );
+    const restarted = act(visit, { type: "reset" });
+    assert.equal(
+      act(restarted, { type: "turn", index: 1 }).saved.progress.boards[0]
+        .rotations,
+      1,
+    );
+  }
+});
