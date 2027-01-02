@@ -756,7 +756,12 @@ Reloading restores the saved boards and records without restoring Undo history.
 Connection puzzle hands focus back to a tile after an accepted Undo or Next
 action commits the board and its accessible labels. A one-shot ref records the
 target for the layout effect. A tab conflict that refuses the action cannot
-request that handoff. Ordinary selection and external updates leave focus alone.
+request that handoff. Ordinary selection and external updates preserve focus
+on surviving controls. Before applying a changed save, the puzzle remembers
+whether an action has focus. If the update removes or disables that button and
+focus has no new destination, the nearby records disclosure or save status
+receives focus with scrolling suppressed. The status stays out of the Tab order.
+The subscription callback stays stable across renders.
 
 Signal Sculpture's pure domain geometry supplies stable particle identities and deterministic morphing. Its feature-local canvas renderer owns projection and an imperative animation clock; React owns controls and announcements, not per-frame state. Drawing resolution is capped at 2× device pixel ratio and the point count is chosen at mount (720 for small screens, 1,800 otherwise). Resize and theme changes redraw paused artwork. A static SVG replaces unavailable canvas. The shared `useViewportPlayback` hook starts its clock in view and suspends it offscreen or in hidden tabs without clearing playback intent. Manual Pause and Reset clear that intent; reduced motion also settles the current form without pointer influence. The pure view projection applies bounded yaw/pitch after object rotation, with a small depth-independent pan to keep pointer feedback perceptible at different angles. Time-based exponential easing runs inside the existing frame loop. Pointer exit targets the neutral view; pause freezes the current drawing and clears the target for a smooth return on resume. Reset and reduced motion clear both view and target. No graphics library or build configuration change is needed.
 

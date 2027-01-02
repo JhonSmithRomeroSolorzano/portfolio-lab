@@ -14,7 +14,7 @@ import {
 } from "./route-transitions";
 
 /** Own browser IO; the feature-local transition layer owns visit state policy. */
-export function useRouteProgress() {
+export function useRouteProgress(beforeSync?: () => void) {
   const [visit, setVisit] = useState(() => createRouteVisit(loadProgress()));
   const { saved, history, hint, notice } = visit;
   const { progress } = saved;
@@ -24,10 +24,13 @@ export function useRouteProgress() {
     const incoming = loadProgress();
     const previous = knownSave.current;
     const changed = hasRouteUpdate(previous, incoming);
-    if (changed) knownSave.current = incoming.progress;
+    if (changed) {
+      beforeSync?.();
+      knownSave.current = incoming.progress;
+    }
     setVisit((current) => reconcileRouteVisit(current, previous, incoming));
     return changed;
-  }, []);
+  }, [beforeSync]);
 
   useEffect(() => {
     const sync = (event: StorageEvent) => {
