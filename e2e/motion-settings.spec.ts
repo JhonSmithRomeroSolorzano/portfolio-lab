@@ -229,3 +229,36 @@ for (const theme of ["light", "dark"]) {
     ).toBe(false);
   });
 }
+
+for (const width of [390, 1280]) {
+  test(`Escape dismisses motion settings after clicking its help text at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({
+      reducedMotion: "reduce",
+      colorScheme: width === 390 ? "dark" : "light",
+    });
+    await page.goto("/?via=header#contact");
+    const settings = page.locator(".motion-settings");
+    const summary = settings.locator("summary");
+    await expect(page.locator("#contact")).toBeFocused();
+    await summary.press("Enter");
+    const help = settings.locator("#motion-preference-help");
+    await help.click();
+    await expect(help).toBeVisible();
+    const readingPosition = await page.evaluate(() => scrollY);
+    await page.keyboard.press("Escape");
+    await expect(settings).not.toHaveAttribute("open");
+    await expect(summary).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(readingPosition);
+    await expect(page).toHaveURL(/\?via=header#contact$/);
+    await summary.press("Enter");
+    await help.click();
+    const theme = page.locator(".theme-toggle");
+    await theme.focus();
+    await expect(settings).not.toHaveAttribute("open");
+    await page.keyboard.press("Escape");
+    await expect(theme).toBeFocused();
+  });
+}

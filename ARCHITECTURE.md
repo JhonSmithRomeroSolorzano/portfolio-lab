@@ -277,9 +277,10 @@ subscriptions. A pending-promise guard prevents late mounting after unmount.
 Browser-only in-memory fixtures exercise the actual loader/boundary and installed React, without entering `dist`: controlled downloads check listener ownership and late resolution; repeated render/effect failures check cleanup of established listeners, observer targets, intervals, and frames before local remount. These checks verify cleanup returned by successfully established effects, not exception safety inside partially completed setup or arbitrary asynchronous callbacks. Native delayed-download journeys separately verify unchanged focus, scroll, and query strings after navigation away at desktop/mobile widths in both themes. Download failure still offers a page reload; no cache-busting import retry, router, or new loading framework is introduced.
 
 Motion settings closes on outside pointer input even when that target cannot
-receive focus. Its document listener is released on unmount; pointer dismissal
-leaves focus to the native action. Focus departure and Escape remain separate
-paths, with Escape returning focus to the summary. Internal radio clicks never
+receive focus. Document-level focus and Escape handling also work after a click
+on the help text leaves focus on the page body. An outside focus destination
+keeps focus. Escape returns it to the open panel's summary without scrolling.
+All three listeners are released on unmount. Internal radio clicks never
 count as outside input, including WebKit's non-focusing pointer behavior.
 The header control row stays top-aligned when navigation wraps. The panel's CSS
 height cap subtracts that row's height and the dock/panel spacing from the small
