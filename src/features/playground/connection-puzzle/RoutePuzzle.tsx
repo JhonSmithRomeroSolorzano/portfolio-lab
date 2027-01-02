@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import {
   EAST,
   NORTH,
@@ -9,12 +9,34 @@ import {
   traceRoute,
 } from "../../../domain/playground/route-puzzle";
 
+import { canTurn } from "./route-transitions";
 import { useRouteProgress } from "./useRouteProgress";
 
 const rotationsLabel = (count: number) =>
   `${count} ${count === 1 ? "rotation" : "rotations"}`;
 
 export function RoutePuzzle() {
+  const instructions = useRef<HTMLDivElement>(null);
+  const records = useRef<HTMLElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  const save = useRef<HTMLParagraphElement>(null);
+  const syncFocus = useRef<{
+    button: HTMLButtonElement;
+    fallback: HTMLElement;
+  } | null>(null);
+  const beforeSync = useCallback(() => {
+    const button = document.activeElement;
+    const fallback =
+      button === next.current
+        ? save.current
+        : instructions.current?.contains(button)
+          ? records.current
+          : null;
+    syncFocus.current =
+      button instanceof HTMLButtonElement && fallback
+        ? { button, fallback }
+        : null;
+  }, []);
   const {
     progress,
     status,
@@ -26,23 +48,35 @@ export function RoutePuzzle() {
     turn,
     undo,
     giveHint,
-  } = useRouteProgress();
+  } = useRouteProgress(beforeSync);
   const level = progress.level;
-  const { tiles, moves } = progress.boards[level];
+  const board = progress.boards[level];
+  const { tiles, moves } = board;
+  const atLimit = !canTurn(board);
   const [focused, setFocused] = useState(0);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const pendingTile = useRef<number | null>(null);
   useLayoutEffect(() => {
     // Focus must expose the updated tile label and selected puzzle.
     const index = pendingTile.current;
-    if (index === null) return;
+    const prior = syncFocus.current;
     pendingTile.current = null;
-    buttons.current[index]?.focus();
+    syncFocus.current = null;
+    if (index !== null) buttons.current[index]?.focus();
+    else if (
+      prior &&
+      (!prior.button.isConnected || prior.button.disabled) &&
+      (document.activeElement === document.body ||
+        document.activeElement === prior.button)
+    ) {
+      // A remote move can remove Next or a hint, or disable Undo or Hint.
+      prior.fallback.focus({ preventScroll: true });
+    }
   }, [progress]);
   const route = traceRoute(tiles);
   return (
     <div className="route-game">
-      <div className="route-instructions">
+      <div className="route-instructions" ref={instructions}>
         <span className="play-kicker">05 / A LITTLE LOGIC</span>
         <h3 id="route-title">
           Make a <br />
@@ -86,7 +120,7 @@ export function RoutePuzzle() {
           </button>
         </div>
         <details className="route-records">
-          <summary>Your puzzle records</summary>
+          <summary ref={records}>Your puzzle records</summary>
           <p>
             {
               progress.records.filter(
@@ -160,6 +194,7 @@ export function RoutePuzzle() {
               }}
               tabIndex={focused === i ? 0 : -1}
               onFocus={() => setFocused(i)}
+              aria-disabled={atLimit || undefined}
               onClick={() => turn(i)}
               onKeyDown={(e) => {
                 if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -215,10 +250,13 @@ export function RoutePuzzle() {
           {route.won
             ? `Connection made in ${moves} ${moves === 1 ? "turn" : "turns"}. IN and OUT are connected.`
             : `${route.cells.length} of 16 tiles carry the signal. Find a path to OUT.`}
+          {atLimit &&
+            " Turn limit reached. Choose Start again to reset this board."}
         </p>
         {route.won && (
           <button
             className="route-next"
+            ref={next}
             onClick={() => {
               if (select((level + 1) % PUZZLES.length)) pendingTile.current = 0;
             }}
@@ -229,7 +267,7 @@ export function RoutePuzzle() {
             →
           </button>
         )}
-        <p className="route-save" role="status">
+        <p className="route-save" ref={save} tabIndex={-1} role="status">
           {notice ||
             (status === "saved"
               ? canUndo

@@ -1,3 +1,4 @@
+import { storedPreference } from "../stored-preference";
 import { useClientReady } from "../hooks/useClientReady";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useEffect, useLayoutEffect, useState } from "react";
@@ -23,13 +24,8 @@ export function ThemeSwitcher() {
   const systemDark = useMediaQuery("(prefers-color-scheme: dark)");
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== THEME_KEY && event.key !== null) return;
-      try {
-        if (event.storageArea !== window.localStorage) return;
-      } catch {
-        return;
-      }
-      setPreference(themePreference(event.newValue));
+      const value = storedPreference(event, THEME_KEY, window);
+      if (value !== undefined) setPreference(themePreference(value));
     };
     window.addEventListener("storage", onStorage);
     return () => {

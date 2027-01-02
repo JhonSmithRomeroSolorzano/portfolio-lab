@@ -13,7 +13,7 @@ export function MotionSettings() {
   const [saved, setSaved] = useState(true);
   const disclosure = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    const dismissOutside = (event: PointerEvent) => {
+    const dismissOutside = (event: PointerEvent | FocusEvent) => {
       const panel = disclosure.current;
       if (
         panel?.open &&
@@ -22,29 +22,26 @@ export function MotionSettings() {
       )
         panel.open = false;
     };
+    // Clicking non-focusable help can leave the panel open with focus on body.
+    const escape = (event: KeyboardEvent) => {
+      const panel = disclosure.current;
+      if (event.key !== "Escape" || event.defaultPrevented || !panel?.open)
+        return;
+      event.preventDefault();
+      panel.open = false;
+      panel.querySelector("summary")?.focus({ preventScroll: true });
+    };
     document.addEventListener("pointerdown", dismissOutside);
-    return () => document.removeEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
+      document.removeEventListener("keydown", escape);
+    };
   }, []);
   return (
-    <details
-      ref={disclosure}
-      className="motion-settings"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        event.currentTarget.open = false;
-        event.currentTarget.querySelector("summary")?.focus();
-      }}
-      onBlur={(event) => {
-        // WebKit can blur the summary without focusing a mouse-clicked radio.
-        // Close on a real focus destination, not before its click can complete.
-        if (
-          event.relatedTarget &&
-          !event.currentTarget.contains(event.relatedTarget)
-        )
-          event.currentTarget.open = false;
-      }}
-    >
+    <details ref={disclosure} className="motion-settings">
       <summary aria-label="Motion settings" title="Motion settings">
         <svg
           width="18"

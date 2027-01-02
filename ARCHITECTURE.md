@@ -227,7 +227,13 @@ and [separate fan/core airflow](https://www.grc.nasa.gov/WWW/K-12/airplane/turbf
 
 ## Failure boundaries and styling
 
-Theme synchronization accepts only matching-key or clear events from local storage; session-storage events from same-origin frames and events without a matching storage area cannot change the visit's appearance. If accessing local storage is denied, the listener leaves the current choice intact. Native browser regressions cover iframe session-storage set/remove/clear isolation, legitimate cross-tab local-storage set/remove/clear synchronization, and keyboard toggling in both themes at desktop/mobile widths. The control's existing system preference, hydration, and visit-local fallback behavior are unchanged.
+Theme and motion controls read the current preference when local storage reports
+a matching key change or clear. The event's value can predate a newer local
+choice. An absent key restores the device default, while an unreadable store
+leaves the visit's choice intact. Both controls ignore events with a missing or
+different storage area, including session storage from same-origin frames.
+Browser checks cover ordinary cross-tab changes and a held clear notification
+delivered after newer keyboard choices at desktop and mobile widths.
 
 In forced-color mode, pressed-button and current-navigation controls map their
 shared selected fill/text tokens to the system `Highlight`/`HighlightText` pair.
@@ -271,9 +277,10 @@ subscriptions. A pending-promise guard prevents late mounting after unmount.
 Browser-only in-memory fixtures exercise the actual loader/boundary and installed React, without entering `dist`: controlled downloads check listener ownership and late resolution; repeated render/effect failures check cleanup of established listeners, observer targets, intervals, and frames before local remount. These checks verify cleanup returned by successfully established effects, not exception safety inside partially completed setup or arbitrary asynchronous callbacks. Native delayed-download journeys separately verify unchanged focus, scroll, and query strings after navigation away at desktop/mobile widths in both themes. Download failure still offers a page reload; no cache-busting import retry, router, or new loading framework is introduced.
 
 Motion settings closes on outside pointer input even when that target cannot
-receive focus. Its document listener is released on unmount; pointer dismissal
-leaves focus to the native action. Focus departure and Escape remain separate
-paths, with Escape returning focus to the summary. Internal radio clicks never
+receive focus. Document-level focus and Escape handling also work after a click
+on the help text leaves focus on the page body. An outside focus destination
+keeps focus. Escape returns it to the open panel's summary without scrolling.
+All three listeners are released on unmount. Internal radio clicks never
 count as outside input, including WebKit's non-focusing pointer behavior.
 The header control row stays top-aligned when navigation wraps. The panel's CSS
 height cap subtracts that row's height and the dock/panel spacing from the small
@@ -356,6 +363,11 @@ or duplicate reading stops. Node names, visit order, focus and native button
 activation remain unchanged; this is a group of game buttons, not an ARIA tree
 widget. Browser checks cover descriptions across all three shapes, both traversal
 modes, visited nodes and reset, without claiming human screen-reader validation.
+The optional walkthrough derives each operation from the current step. The
+model lists children in visit order. The explanation keeps that order for a
+queue and reverses a copy for stack pushes so the left child ends up on top.
+After a leaf, depth-first feedback directs visitors back up to a branch with
+unvisited children.
 The traversal history is a named ordered list containing only visited nodes in
 the accessibility tree. Unused visual slots remain reserved but are hidden from
 assistive technology; the explicit list role preserves Safari list semantics
@@ -373,6 +385,10 @@ agreement. They check exposed semantics, not actual screen-reader speech.
 Intersection observation enhances loading/playback but is not required. Collection anchors (`#lab`, `#collection`, and legacy `#signal-lab`) do not request an individual experience: Jet Engine loads when its placeholder approaches within the existing 300px viewport margin, on explicit load, or through `#jet-engine`/legacy `#pin-lock` entry. Without IntersectionObserver, the existing eager fallback keeps every experience usable. Reduced motion, page visibility, and (where appropriate) navigation/offscreen changes interrupt playback. Effects release listeners, observers, and animation frames on cleanup.
 
 `usePlaybackInterruption` observes one target for Cache Rescue and Motion Studio.
+It interrupts on changes to the effective motion policy. A site preference
+change under device reduction or a storage clear that leaves motion unchanged
+preserves the current comparison and its result. The settings UI still tracks the
+stored preference independently of the effective policy.
 Like `useViewportPlayback`, it uses the final entry in a delivered intersection
 batch: an earlier offscreen transition must not stop a now-visible experience.
 An empty batch does nothing; a final offscreen entry still stops once, and re-entry
@@ -742,11 +758,21 @@ Connection progress uses schema version 2 under the existing storage key, preser
 The saved-progress message and Undo button use the same per-board history.
 Switching puzzles can restore an earlier board's Undo actions during a visit.
 Reloading restores the saved boards and records without restoring Undo history.
+The parser accepts safe integer counts up to the JavaScript limit. At that
+boundary the transition refuses a turn before it could invalidate the entire
+save or pass an unsafe count to record scoring. The board keeps its keyboard
+navigation, marks rotation unavailable and offers the existing Start again
+action. Reset preserves records and other boards.
 
 Connection puzzle hands focus back to a tile after an accepted Undo or Next
 action commits the board and its accessible labels. A one-shot ref records the
 target for the layout effect. A tab conflict that refuses the action cannot
-request that handoff. Ordinary selection and external updates leave focus alone.
+request that handoff. Ordinary selection and external updates preserve focus
+on surviving controls. Before applying a changed save, the puzzle remembers
+whether an action has focus. If the update removes or disables that button and
+focus has no new destination, the nearby records disclosure or save status
+receives focus with scrolling suppressed. The status stays out of the Tab order.
+The subscription callback stays stable across renders.
 
 Signal Sculpture's pure domain geometry supplies stable particle identities and deterministic morphing. Its feature-local canvas renderer owns projection and an imperative animation clock; React owns controls and announcements, not per-frame state. Drawing resolution is capped at 2× device pixel ratio and the point count is chosen at mount (720 for small screens, 1,800 otherwise). Resize and theme changes redraw paused artwork. A static SVG replaces unavailable canvas. The shared `useViewportPlayback` hook starts its clock in view and suspends it offscreen or in hidden tabs without clearing playback intent. Manual Pause and Reset clear that intent; reduced motion also settles the current form without pointer influence. The pure view projection applies bounded yaw/pitch after object rotation, with a small depth-independent pan to keep pointer feedback perceptible at different angles. Time-based exponential easing runs inside the existing frame loop. Pointer exit targets the neutral view; pause freezes the current drawing and clears the target for a smooth return on resume. Reset and reduced motion clear both view and target. No graphics library or build configuration change is needed.
 

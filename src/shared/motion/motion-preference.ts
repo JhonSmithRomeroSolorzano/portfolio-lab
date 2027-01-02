@@ -1,3 +1,5 @@
+import { storedPreference } from "../stored-preference";
+
 export const MOTION_KEY = "portfolio-motion";
 export const MOTION_CHANGE = "portfolio:motion-change";
 export const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
@@ -67,15 +69,9 @@ export function motionQuery(
         listener();
       };
       const storage = (event: StorageEvent) => {
-        if (event.key !== MOTION_KEY && event.key !== null) return;
-        if (event.storageArea) {
-          try {
-            if (event.storageArea !== view.localStorage) return;
-          } catch {
-            return;
-          }
-        }
-        root.dataset.motionPreference = motionPreference(event.newValue);
+        const value = storedPreference(event, MOTION_KEY, view);
+        if (value === undefined) return;
+        root.dataset.motionPreference = motionPreference(value);
         change();
       };
       device.addEventListener("change", change);

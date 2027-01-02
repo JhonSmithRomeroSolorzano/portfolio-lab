@@ -197,3 +197,59 @@ test("optional frontier shows why breadth and depth choose different next nodes"
   );
   await expect(page.locator(".garden-step")).toContainText("D is next");
 });
+
+test("the walkthrough distinguishes push order from visit order, including a single child", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#algorithm-garden");
+  const visit = (id: string) =>
+    page
+      .getByRole("button", { name: "Node " + id, exact: true })
+      .press("Space");
+  await page
+    .getByText("See how this traversal works", { exact: true })
+    .press("Enter");
+  const step = page.locator(".garden-step");
+  await visit("A");
+  await visit("B");
+  await expect
+    .soft(step)
+    .toHaveText(
+      "B visited. Add D, then E to the back of the queue. C is next.",
+    );
+  await page.getByRole("button", { name: /Down the branches/ }).press("Enter");
+  await visit("A");
+  await visit("B");
+  await expect(step).toHaveText(
+    "B visited. Push E, then D onto the stack. D is next.",
+  );
+  const stack = page.getByRole("list", { name: "Stack, top first" });
+  await expect(stack).toHaveText("DEC");
+  await visit("D");
+  await visit("C");
+  await expect(page.locator(".garden-feedback")).toContainText(
+    "D has no children",
+  );
+  await expect(step).toHaveText("D visited. No children to add. E is next.");
+  await expect(stack).toHaveText("EC");
+  await page
+    .getByRole("button", { name: "Open canopy", exact: true })
+    .press("Enter");
+  await visit("A");
+  await visit("B");
+  await expect(step).toHaveText("B visited. Push D onto the stack. D is next.");
+  await expect(stack).toHaveText("DC");
+  await visit("D");
+  await visit("C");
+  await expect(step).toHaveText(
+    "C visited. Push F, then E onto the stack. E is next.",
+  );
+  await visit("E");
+  await visit("F");
+  await expect(step).toHaveText(
+    "F visited. No children to add. Nothing waiting. Traversal complete.",
+  );
+  await expect(stack.locator("li")).toHaveCount(0);
+});

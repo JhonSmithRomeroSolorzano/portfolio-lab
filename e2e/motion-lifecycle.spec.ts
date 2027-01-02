@@ -89,3 +89,70 @@ for (const width of [1280, 390]) {
     });
   }
 }
+
+test("changing the saved preference keeps a static result while the device still reduces motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?from=portfolio#motion-studio");
+  await page.locator(".motion-play").press("Enter");
+  const result = page.locator(".motion-runner.has-arrived");
+  await expect(result).toHaveCount(2);
+  const settings = page.locator(".motion-settings");
+  await settings.locator("summary").press("Enter");
+  for (const name of ["Reduce animation", "Follow device"]) {
+    const radio = settings.getByRole("radio", { name });
+    await radio.check();
+    await expect(radio).toBeChecked();
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce");
+    await expect(result).toHaveCount(2);
+    await expect(page.locator(".motion-feedback")).toContainText(
+      "Both end states shown",
+    );
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(page.locator(".motion-play")).toContainText("Play motion");
+  await expect(result).toHaveCount(0);
+  await expect(page).toHaveURL(/\?from=portfolio#motion-studio$/);
+});
+
+test("an unrelated storage clear preserves a running comparison until motion is reduced", async ({
+  page,
+  context,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const other = await context.newPage();
+  await other.goto("/");
+  await other.evaluate(() => localStorage.setItem("unrelated", "1"));
+  await page.bringToFront();
+  await page.goto("/#motion-studio");
+  const play = page.locator(".motion-play");
+  await expect(play).toBeVisible();
+  await play.evaluate((button: HTMLButtonElement) => {
+    button.click();
+    for (const runner of document.querySelectorAll(".motion-runner"))
+      runner.getAnimations()[0].pause();
+  });
+  const feedback = page.locator(".motion-feedback");
+  await expect(feedback).toContainText("Comparing both curves");
+  await page.evaluate(() => {
+    window.addEventListener("storage", (event) => {
+      if (event.key === null) document.documentElement.dataset.cleared = "yes";
+    });
+  });
+  await other.evaluate(() => localStorage.clear());
+  await expect(page.locator("html")).toHaveAttribute("data-cleared", "yes");
+  await expect(feedback).toContainText("Comparing both curves");
+  await other.evaluate(() =>
+    localStorage.setItem("portfolio-motion", "reduce"),
+  );
+  await expect(play).toContainText("Show end state");
+  await expect(feedback).toContainText("Reduced motion is on");
+  expect(
+    await page
+      .locator(".motion-runner")
+      .evaluateAll(
+        (nodes) => nodes.flatMap((node) => node.getAnimations()).length,
+      ),
+  ).toBe(0);
+});

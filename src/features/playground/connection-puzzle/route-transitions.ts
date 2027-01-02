@@ -35,6 +35,14 @@ export function createRouteVisit(saved: LoadedProgress): RouteVisit {
   };
 }
 
+/** Keep both counters representable by the save schema after the next turn. */
+export function canTurn(board: PuzzleBoard) {
+  return (
+    board.moves < Number.MAX_SAFE_INTEGER &&
+    (board.rotations === null || board.rotations < Number.MAX_SAFE_INTEGER)
+  );
+}
+
 /** Pure visit controls over validated state; invalid action indices are refused. */
 export function routeTransition(
   visit: RouteVisit,
@@ -65,7 +73,8 @@ export function routeTransition(
       if (
         !Number.isInteger(action.index) ||
         action.index < 0 ||
-        action.index >= board.tiles.length
+        action.index >= board.tiles.length ||
+        !canTurn(board)
       )
         return null;
       history = history.map((turns, i) =>
