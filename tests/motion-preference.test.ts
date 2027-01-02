@@ -17,7 +17,10 @@ function fixture() {
   const values = new Map<string, string>();
   let denied = false;
   const storage = {
-    getItem: (key: string) => values.get(key) ?? null,
+    getItem: (key: string) => {
+      if (denied) throw new Error("Storage denied");
+      return values.get(key) ?? null;
+    },
     setItem: (key: string, value: string) => {
       if (denied) throw new Error("Storage denied");
       values.set(key, value);
@@ -37,14 +40,24 @@ function fixture() {
     deny: () => {
       denied = true;
     },
-    external: (key: string | null, newValue: string | null, area?: object) =>
+    external: (
+      key: string | null,
+      newValue: string | null,
+      area: object | null = storage,
+    ) => {
+      if (area === storage) {
+        if (key === null) values.clear();
+        else if (newValue === null) values.delete(key);
+        else values.set(key, newValue);
+      }
       view.dispatchEvent(
         Object.assign(new Event("storage"), {
           key,
           newValue,
           storageArea: area,
         }),
-      ),
+      );
+    },
   };
 }
 
@@ -101,6 +114,7 @@ test("tab synchronization validates changes and denied storage retains the visit
   source.addEventListener("change", change);
   f.external("portfolio-theme", "dark");
   f.external(MOTION_KEY, "reduce", {});
+  f.external(MOTION_KEY, "reduce", null);
   assert.equal(calls, 0);
   f.external(MOTION_KEY, "reduce");
   assert.equal(source.matches, true);
@@ -111,6 +125,7 @@ test("tab synchronization validates changes and denied storage retains the visit
   assert.equal(source.matches, false);
   f.deny();
   assert.equal(setMotionPreference("reduce", f.view), false);
+  f.external(null, null);
   assert.equal(source.matches, true);
   assert.equal(
     currentMotionPreference(f.root as unknown as HTMLElement),

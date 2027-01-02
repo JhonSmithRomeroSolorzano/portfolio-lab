@@ -227,7 +227,13 @@ and [separate fan/core airflow](https://www.grc.nasa.gov/WWW/K-12/airplane/turbf
 
 ## Failure boundaries and styling
 
-Theme synchronization accepts only matching-key or clear events from local storage; session-storage events from same-origin frames and events without a matching storage area cannot change the visit's appearance. If accessing local storage is denied, the listener leaves the current choice intact. Native browser regressions cover iframe session-storage set/remove/clear isolation, legitimate cross-tab local-storage set/remove/clear synchronization, and keyboard toggling in both themes at desktop/mobile widths. The control's existing system preference, hydration, and visit-local fallback behavior are unchanged.
+Theme and motion controls read the current preference when local storage reports
+a matching key change or clear. The event's value can predate a newer local
+choice. An absent key restores the device default, while an unreadable store
+leaves the visit's choice intact. Both controls ignore events with a missing or
+different storage area, including session storage from same-origin frames.
+Browser checks cover ordinary cross-tab changes and a held clear notification
+delivered after newer keyboard choices at desktop and mobile widths.
 
 In forced-color mode, pressed-button and current-navigation controls map their
 shared selected fill/text tokens to the system `Highlight`/`HighlightText` pair.
