@@ -60,14 +60,22 @@ export function usePlaybackInterruption(
         window.addEventListener("resize", measure);
       }
     }
-    media.addEventListener("change", stop);
+    // Preference notifications can leave the effective device/site policy unchanged.
+    let reduced = media.matches;
+    const motionChanged = () => {
+      const next = media.matches;
+      if (next === reduced) return;
+      reduced = next;
+      stop();
+    };
+    media.addEventListener("change", motionChanged);
     document.addEventListener("visibilitychange", visibility);
     if (activeHashes) window.addEventListener("hashchange", navigate);
     return () => {
       observer?.disconnect();
       window.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measure);
-      media.removeEventListener("change", stop);
+      media.removeEventListener("change", motionChanged);
       document.removeEventListener("visibilitychange", visibility);
       if (activeHashes) window.removeEventListener("hashchange", navigate);
     };

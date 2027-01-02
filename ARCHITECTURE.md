@@ -373,6 +373,10 @@ agreement. They check exposed semantics, not actual screen-reader speech.
 Intersection observation enhances loading/playback but is not required. Collection anchors (`#lab`, `#collection`, and legacy `#signal-lab`) do not request an individual experience: Jet Engine loads when its placeholder approaches within the existing 300px viewport margin, on explicit load, or through `#jet-engine`/legacy `#pin-lock` entry. Without IntersectionObserver, the existing eager fallback keeps every experience usable. Reduced motion, page visibility, and (where appropriate) navigation/offscreen changes interrupt playback. Effects release listeners, observers, and animation frames on cleanup.
 
 `usePlaybackInterruption` observes one target for Cache Rescue and Motion Studio.
+It interrupts on changes to the effective motion policy. A site preference
+change under device reduction or a storage clear that leaves motion unchanged
+preserves the current comparison and its result. The settings UI still tracks the
+stored preference independently of the effective policy.
 Like `useViewportPlayback`, it uses the final entry in a delivered intersection
 batch: an earlier offscreen transition must not stop a now-visible experience.
 An empty batch does nothing; a final offscreen entry still stops once, and re-entry
