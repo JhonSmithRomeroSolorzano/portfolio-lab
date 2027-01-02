@@ -363,6 +363,11 @@ or duplicate reading stops. Node names, visit order, focus and native button
 activation remain unchanged; this is a group of game buttons, not an ARIA tree
 widget. Browser checks cover descriptions across all three shapes, both traversal
 modes, visited nodes and reset, without claiming human screen-reader validation.
+The optional walkthrough derives each operation from the current step. The
+model lists children in visit order. The explanation keeps that order for a
+queue and reverses a copy for stack pushes so the left child ends up on top.
+After a leaf, depth-first feedback directs visitors back up to a branch with
+unvisited children.
 The traversal history is a named ordered list containing only visited nodes in
 the accessibility tree. Unused visual slots remain reserved but are hidden from
 assistive technology; the explicit list role preserves Safari list semantics

@@ -3,7 +3,22 @@ import {
   GARDENS,
   gardenSteps,
   type Walk,
+  type GardenStep,
 } from "../../../domain/playground/algorithm-garden";
+
+function explainStep({ current, added, pending }: GardenStep, mode: Walk) {
+  if (!current) return "A is waiting. Visit it to add its children.";
+  // The model lists children in visit order. A stack receives the right child first.
+  const action = !added.length
+    ? "No children to add."
+    : mode === "breadth"
+      ? `Add ${added.join(", then ")} to the back of the queue.`
+      : `Push ${[...added].reverse().join(", then ")} onto the stack.`;
+  const next = pending.length
+    ? `${pending[0]} is next.`
+    : "Nothing waiting. Traversal complete.";
+  return `${current} visited. ${action} ${next}`;
+}
 
 export function AlgorithmGarden() {
   const [shape, setShape] = useState(0);
@@ -31,7 +46,9 @@ export function AlgorithmGarden() {
       setMessage(
         mode === "breadth"
           ? `${id} can wait. Finish this row from left to right before moving down.`
-          : `${id} can wait. Follow the left branch to its end, then come back for its sibling.`,
+          : step.current && !step.added.length
+            ? `${id} can wait. ${step.current} has no children. Go back up to the nearest branch with an unvisited child.`
+            : `${id} can wait. Follow the leftmost unvisited branch first.`,
       );
       return;
     }
@@ -198,11 +215,7 @@ export function AlgorithmGarden() {
               <li key={id}>{id}</li>
             ))}
           </ol>
-          <p className="garden-step">
-            {!step.current
-              ? "A is waiting. Visit it to add its children."
-              : `${step.current} visited. ${step.added.length ? `${step.added.join(", ")} added ${mode === "breadth" ? "to the back" : "on top, left child first"}.` : "No children to add."} ${step.pending.length ? `${step.pending[0]} is next.` : "Nothing waiting. Traversal complete."}`}
-          </p>
+          <p className="garden-step">{explainStep(step, mode)}</p>
         </details>
         <p className="garden-feedback" role="status" aria-atomic="true">
           {message}
